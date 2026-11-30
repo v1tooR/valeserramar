@@ -107,11 +107,22 @@ function PhotoPagination({
 export function BusinessPhotos({
   photos,
   onOpen,
+  changeCover = false,
 }: {
   photos: Photo[];
   onOpen: (index: number) => void;
+  changeCover?: boolean;
 }) {
-  const pageCount = Math.ceil((photos.length - 1) / photosPerPage);
+  const [selectedPhoto, setSelectedPhoto] = useState<Photo>();
+  const active =
+    changeCover && selectedPhoto
+      ? Math.max(0, photos.indexOf(selectedPhoto))
+      : 0;
+  const firstThumbnail = changeCover ? 0 : 1;
+  const pageCount =
+    photos.length > 1
+      ? Math.ceil((photos.length - firstThumbnail) / photosPerPage)
+      : 0;
   const { current, width, onLayout, scrollProps, goTo } = usePagedCarousel(
     pageCount,
     JSON.stringify(photos),
@@ -121,16 +132,29 @@ export function BusinessPhotos({
     return (
       <View style={styles.thumbnails}>
         {Array.from({ length: photosPerPage }, (_, slot) => {
-          const index = page * photosPerPage + slot + 1;
+          const index = page * photosPerPage + slot + firstThumbnail;
           const photo = photos[index];
           return photo ? (
             <Tap
               key={photo}
               accessibilityRole="button"
-              accessibilityLabel={`Ver foto ${index} completa`}
+              accessibilityLabel={
+                changeCover
+                  ? `Selecionar foto ${index + 1}`
+                  : `Ver foto ${index} completa`
+              }
+              accessibilityState={
+                changeCover ? { selected: active === index } : undefined
+              }
               focusable={current === page}
-              style={[styles.thumbnail, styles.thumbButton]}
-              onPress={() => onOpen(index)}
+              style={[
+                styles.thumbnail,
+                styles.thumbButton,
+                changeCover && active === index && styles.thumbSelected,
+              ]}
+              onPress={() =>
+                changeCover ? setSelectedPhoto(photo) : onOpen(index)
+              }
             >
               <Image
                 source={photoSource(photo)}
@@ -152,11 +176,17 @@ export function BusinessPhotos({
     <View style={styles.media}>
       <Tap
         accessibilityRole="button"
-        accessibilityLabel="Ver banner completo"
+        accessibilityLabel={
+          changeCover ? "Ampliar foto principal" : "Ver banner completo"
+        }
         style={styles.banner}
-        onPress={() => onOpen(0)}
+        onPress={() => onOpen(active)}
       >
-        <BannerImage key={photos[0]} photo={photos[0]} aspectRatio={1} />
+        <BannerImage
+          key={photos[active]}
+          photo={photos[active]}
+          aspectRatio={1}
+        />
         <View style={styles.zoom}>
           <Icon name="maximize-2" size={17} color={c.white} />
         </View>
@@ -204,9 +234,11 @@ export function BusinessPhotos({
 export function PhotoViewer({
   photos,
   initialIndex,
+  banner = true,
 }: {
   photos: Photo[];
   initialIndex: number;
+  banner?: boolean;
 }) {
   const { current, goTo, width, onLayout, scrollProps } = usePagedCarousel(
     photos.length,
@@ -236,9 +268,9 @@ export function PhotoViewer({
                     resizeMethod="resize"
                     accessible
                     accessibilityLabel={
-                      index === 0
+                      banner && index === 0
                         ? "Banner do estabelecimento"
-                        : `Foto ${index}`
+                        : `Foto ${banner ? index : index + 1}`
                     }
                   />
                 )}
@@ -289,6 +321,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   thumbButton: { backgroundColor: c.soft },
+  thumbSelected: { borderWidth: 2, borderColor: c.green },
   pagination: {
     ...s.row,
     justifyContent: "center",

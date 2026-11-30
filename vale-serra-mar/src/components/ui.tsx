@@ -383,11 +383,11 @@ export function BrandHeader({ showLocation = true }: { showLocation?: boolean })
         accessibilityRole="button"
         accessibilityLabel="Ir para o início"
         onPress={() => nav.reset({ index: 0, routes: [{ name: "Home" }] })}
-        style={[u.brandLogo, showLocation && u.brandLogoCompact]}
+        style={u.brandLogo}
       >
         <Image
-          source={assets.logo}
-          style={{ width: "100%", height: 43 }}
+          source={assets.mark}
+          style={{ width: 42, height: 42, borderRadius: 11 }}
           resizeMode="contain"
         />
       </Pressable>
@@ -691,12 +691,11 @@ const u = StyleSheet.create({
     gap: 8,
   },
   brandLogo: {
-    width: 128,
-    maxWidth: 128,
+    width: 44,
     minHeight: 44,
+    alignItems: "center",
     justifyContent: "center",
   },
-  brandLogoCompact: { width: "40%" },
   location: {
     flexDirection: "row",
     gap: 4,

@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
 import React from "react";
 import { TextInput } from "react-native";
+import { FontAwesome } from "@expo/vector-icons";
 import { advertisingAgency } from "../src/domain/categories";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { BusinessCard } from "../src/components/BusinessCard";
 import { BusinessMap } from "../src/components/BusinessMap";
-import { PhotoViewer } from "../src/components/BusinessPhotos";
+import { DeviceLocation } from "../src/components/DeviceLocation";
+import { BannerImage, PhotoViewer } from "../src/components/BusinessPhotos";
 import { HighlightCarousel } from "../src/components/HighlightCarousel";
 import { Tap } from "../src/components/Motion";
-import { Chip, Row, Section } from "../src/components/ui";
+import { Button, Chip, Row, Section } from "../src/components/ui";
 import {
   catalogFiltersFor,
   emptyBusiness,
@@ -42,7 +44,10 @@ const mockSetCatalogFilters = jest.fn((change: Partial<CatalogFilters>) => {
 });
 
 jest.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
-jest.mock("@expo/vector-icons", () => ({ Feather: () => null }));
+jest.mock("@expo/vector-icons", () => ({
+  Feather: () => null,
+  FontAwesome: () => null,
+}));
 jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: React.PropsWithChildren) => children,
 }));
@@ -62,6 +67,9 @@ jest.mock("../src/store", () => ({
   }),
 }));
 jest.mock("../src/components/BusinessMap", () => ({ BusinessMap: () => null }));
+jest.mock("../src/components/DeviceLocation", () => ({
+  DeviceLocation: () => null,
+}));
 jest.mock("../src/components/Motion", () => ({
   Entrance: ({ children }: React.PropsWithChildren) => children,
   Tap: ({ children }: React.PropsWithChildren) => children,
@@ -241,7 +249,12 @@ it("abre o visualizador na foto tocada e usa o banner como primeira imagem", asy
   const cover = "https://example.test/banner.jpg";
   const first = "https://example.test/primeira.jpg";
   mockState.businesses = [
-    { ...local, photo: cover, gallery: [cover, first, ""] },
+    {
+      ...local,
+      photo: cover,
+      gallery: [cover, first, ""],
+      highlights: { home: 1, explore: null },
+    },
   ];
   const props = {
     route: { name: "Business", params: { businessId: local.id } },
@@ -430,4 +443,75 @@ it("Perfil abre o seletor de cidades diretamente", async () => {
   expect(row?.props.subtitle).toBe(local.city);
   await act(async () => row!.props.onPress());
   expect(mockNavigate).toHaveBeenCalledWith("ChooseCity");
+});
+
+it("troca a foto principal da pousada e usa o mesmo índice no visualizador", async () => {
+  const cover = "https://example.test/capa.jpg";
+  const room = "https://example.test/quarto.jpg";
+  mockState.businesses = [
+    { ...local, segment: "Hospedagem", photo: cover, gallery: [room] },
+  ];
+  const props = {
+    route: { name: "Business", params: { businessId: local.id } },
+  } as ScreenProps;
+  const root = await render(React.createElement(BusinessScreen, props));
+  expect(root.findByType(BannerImage).props.photo).toBe(cover);
+  await act(async () => cityControl("Selecionar foto 2").props.onPress());
+  expect(root.findByType(BannerImage).props.photo).toBe(room);
+  expect(mockNavigate).not.toHaveBeenCalled();
+  await act(async () => cityControl("Ampliar foto principal").props.onPress());
+  expect(mockNavigate).toHaveBeenCalledWith(
+    "Gallery",
+    expect.objectContaining({ photoIndex: 1 }),
+  );
+});
+
+it("preenche o coração e acompanha os favoritos na ficha e na lista", async () => {
+  const root = await render(
+    React.createElement(BusinessCard, { business: local }),
+  );
+  expect(root.findByType(FontAwesome).props.name).toBe("heart-o");
+  await act(async () => {
+    cityControl(`Favoritar ${local.name}`).props.onPress();
+    renderCurrent();
+  });
+  expect(mockState.favorites).toEqual([local.id]);
+  expect(root.findByType(FontAwesome).props.name).toBe("heart");
+  const props = {
+    route: { name: "Business", params: { businessId: local.id } },
+  } as ScreenProps;
+  await act(async () =>
+    tree!.update(React.createElement(BusinessScreen, props)),
+  );
+  expect(
+    tree!.root.findAllByType(FontAwesome).map(({ props }) => props.name),
+  ).toEqual(expect.arrayContaining(["whatsapp", "heart"]));
+  await act(async () =>
+    cityControl(`Remover ${local.name} dos favoritos`).props.onPress(),
+  );
+  expect(mockState.favorites).toEqual([]);
+});
+
+it("lista os lugares aprovados por distância quando o mapa está sem seleção", async () => {
+  const root = await render(React.createElement(MapScreen));
+  const locate = root
+    .findAllByType(Button)
+    .find(({ props }) => props.title === "Usar minha localização")!;
+  await act(async () => locate.props.onPress());
+  await act(async () =>
+    root.findByType(DeviceLocation).props.onResult({
+      position: { latitude: coast.latitude, longitude: coast.longitude },
+    }),
+  );
+  expect(businessIds()).toEqual([pizza.id, coast.id, local.id]);
+  expect(root.findAllByType(BusinessCard)[0].props.distanceLabel).toBe(
+    "Menos de 0,1 km",
+  );
+  await act(async () => root.findByType(BusinessMap).props.onSelect(local));
+  expect(businessIds()).toEqual([local.id]);
+  const section = root
+    .findAllByType(Section)
+    .find(({ props }) => props.action === "Limpar seleção")!;
+  await act(async () => section.props.onPress());
+  expect(businessIds()).toEqual([pizza.id, coast.id, local.id]);
 });

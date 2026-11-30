@@ -1,4 +1,4 @@
-import { cityKey, regions } from "../domain/catalog";
+import { cityKey, compareNames, regions } from "../domain/catalog";
 import type { Business } from "../domain/models";
 import { leafletCSS, leafletJS } from "./leafletBundle";
 
@@ -12,7 +12,8 @@ export type MapProps = MapArea & {
   onSelect: (business: Business) => void;
 };
 
-type Coordinates = [latitude: number, longitude: number];
+export type Coordinates = { latitude: number; longitude: number };
+type MapPoint = [latitude: number, longitude: number];
 type LocatedBusiness = Business & { latitude: number; longitude: number };
 
 // Sedes municipais do IBGE, Localidades do Brasil, Censo 2022.
@@ -31,7 +32,7 @@ const cityCenters = {
   Caraguatatuba: [-23.6193, -45.4098],
   Ilhabela: [-23.8144, -45.3655],
   "São Sebastião": [-23.8049, -45.4015],
-} satisfies Record<string, Coordinates>;
+} satisfies Record<string, MapPoint>;
 
 const centersByCity = new Map(
   Object.entries(cityCenters).map(([city, center]) => [cityKey(city), center]),
@@ -50,7 +51,22 @@ export function locatedBusinesses(businesses: Business[]) {
   );
 }
 
-function areaCoordinates({ city = "", region = "" }: MapArea): Coordinates[] {
+export function nearbyBusinesses(businesses: Business[], position: Coordinates) {
+  const radians = Math.PI / 180;
+  return locatedBusinesses(businesses)
+    .map((business) => {
+      const latitude = business.latitude * radians;
+      const origin = position.latitude * radians;
+      const deltaLongitude = (business.longitude - position.longitude) * radians;
+      const a = Math.sin((latitude - origin) / 2) ** 2 +
+        Math.cos(origin) * Math.cos(latitude) * Math.sin(deltaLongitude / 2) ** 2;
+      const distance = 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+      return { business, distance };
+    })
+    .sort((a, b) => a.distance - b.distance || compareNames(a.business.name, b.business.name));
+}
+
+function areaCoordinates({ city = "", region = "" }: MapArea): MapPoint[] {
   const center = centersByCity.get(cityKey(city));
   if (center) return [center];
 

@@ -29,6 +29,7 @@ const signupRoute: ScreenProps["route"] = {
 };
 const mockAuthenticate = jest.fn<ReturnType<typeof useStore>["authenticate"]>();
 const mockUpdateProfile = jest.fn<ReturnType<typeof useStore>["updateProfile"]>();
+const mockLogout = jest.fn<ReturnType<typeof useStore>["logout"]>();
 const mockDeleteAccount = jest.fn<ReturnType<typeof useStore>["deleteAccount"]>();
 const mockSaveDraft = jest.fn();
 const mockNavigate = jest.fn();
@@ -43,6 +44,7 @@ jest.mock("../src/store", () => ({
     authenticate: mockAuthenticate,
     updateProfile: mockUpdateProfile,
     deleteAccount: mockDeleteAccount,
+    logout: mockLogout,
     saveDraft: mockSaveDraft,
   }),
   uid: () => "anuncio-teste",
@@ -93,6 +95,7 @@ beforeEach(() => {
   mockAuthenticate.mockResolvedValue(profile);
   mockUpdateProfile.mockResolvedValue(undefined);
   mockDeleteAccount.mockResolvedValue(undefined);
+  mockLogout.mockResolvedValue(undefined);
 });
 
 it("abre Configurações pelo Perfil e retorna à edição após entrar", async () => {
@@ -344,5 +347,19 @@ it("mostra e oculta a senha em Entrar e Criar conta, preservando o texto", async
     expect(passwordField().props.value).toBe(password);
   } finally {
     await act(async () => tree.unmount());
+  }
+});
+
+it("encerra a sessão pelo botão Sair da conta em Configurações", async () => {
+  mockState = { ...mockState, authenticated: true, profile };
+  let tree!: ReactTestRenderer;
+  try {
+    await act(async () => { tree = create(React.createElement(SettingsScreen)); });
+    const logout = tree.root.findAllByType(Button).find(({ props }) => props.title === "Sair da conta")!;
+    await act(async () => logout.props.onPress());
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+    expect(mockReset).toHaveBeenCalledWith({ index: 0, routes: [{ name: "Home" }] });
+  } finally {
+    await act(async () => tree?.unmount());
   }
 });

@@ -1,3 +1,4 @@
+import { PhoneField, TimeField } from "../components/FormFields";
 import { Alert } from "../components/Dialogs";
 import { Tap as Pressable } from "../components/Motion";
 import React, { useState } from "react";
@@ -179,11 +180,10 @@ export function AuthScreen({ route }: { route?: ScreenProps["route"] }) {
         autoComplete="email"
       />
       {create && (
-        <Field
+        <PhoneField
           label="Telefone com DDD"
           value={phone}
           onChangeText={setPhone}
-          keyboardType="phone-pad"
         />
       )}
       <Field
@@ -269,11 +269,10 @@ export function ActivateScreen() {
           <Text style={s.muted}>Gerenciar seu negócio</Text>
         </View>
       </View>
-      <Field
+      <PhoneField
         label="WhatsApp do negócio"
         value={phone}
         onChangeText={setPhone}
-        keyboardType="phone-pad"
       />
     </Page>
   );
@@ -403,11 +402,10 @@ export function LocationFields({
           />
         </View>
       </View>
-      <Field
+      <PhoneField
         label="WhatsApp com DDD *"
         value={b.phone}
         onChangeText={(phone) => onChange({ phone })}
-        keyboardType="phone-pad"
       />
       <Field
         label="Instagram (opcional)"
@@ -444,10 +442,9 @@ export function HoursFields({
           {h.open && (
             <View style={s.row}>
               <View style={s.grow}>
-                <Field
+                <TimeField
                   label="Abre às"
                   value={h.from}
-                  maxLength={5}
                   onChangeText={(from) =>
                     onChange({
                       hours: b.hours.map((x, j) =>
@@ -455,14 +452,12 @@ export function HoursFields({
                       ),
                     })
                   }
-                  placeholder="11:00"
                 />
               </View>
               <View style={s.grow}>
-                <Field
+                <TimeField
                   label="Fecha às"
                   value={h.to}
-                  maxLength={5}
                   onChangeText={(to) =>
                     onChange({
                       hours: b.hours.map((x, j) =>
@@ -470,7 +465,6 @@ export function HoursFields({
                       ),
                     })
                   }
-                  placeholder="22:00"
                 />
               </View>
             </View>
@@ -720,17 +714,15 @@ export function BusinessWizardScreen({ route }: ScreenProps) {
               icon="plus"
               onPress={() => nav.navigate("EditRoom", { businessId: b.id })}
             />
-            <Field
+            <TimeField
               label="Check-in a partir de"
               value={b.checkIn}
               onChangeText={(checkIn) => patch({ checkIn })}
-              maxLength={5}
             />
-            <Field
+            <TimeField
               label="Check-out até"
               value={b.checkOut}
               onChangeText={(checkOut) => patch({ checkOut })}
-              maxLength={5}
             />
             <Section title="Comodidades" />
             <View style={s.wrap}>

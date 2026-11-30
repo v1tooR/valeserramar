@@ -1,3 +1,4 @@
+import { PhoneField } from "../components/FormFields";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { ApiError, errorMessage } from "../api/client";
@@ -37,7 +38,7 @@ export function SettingsScreen() {
 
 function AccountDetails({ profile }: { profile: Profile }) {
   const nav = useNav();
-  const { updateProfile } = useStore();
+  const { updateProfile, logout } = useStore();
   const [draft, setDraft] = useState(profile);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -112,13 +113,10 @@ function AccountDetails({ profile }: { profile: Profile }) {
           maxLength={254}
           editable={!saving}
         />
-        <Field
+        <PhoneField
           label="Telefone com DDD"
           value={draft.phone}
           onChangeText={(phone) => edit("phone", phone)}
-          keyboardType="phone-pad"
-          autoComplete="tel"
-          maxLength={40}
           editable={!saving}
         />
         {error ? (
@@ -139,6 +137,15 @@ function AccountDetails({ profile }: { profile: Profile }) {
           loading={saving}
         />
       </View>
+      <Button
+        secondary
+        title="Sair da conta"
+        icon="log-out"
+        onPress={async () => {
+          await logout();
+          nav.reset({ index: 0, routes: [{ name: "Home" }] });
+        }}
+      />
       <Row
         title="Excluir conta"
         subtitle="Remover a conta e seus dados"

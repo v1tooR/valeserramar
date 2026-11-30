@@ -1,3 +1,4 @@
+import { TimeField } from "../components/FormFields";
 import { Alert } from "../components/Dialogs";
 import { errorMessage } from "../api/client";
 import React, { useState } from "react";
@@ -377,17 +378,15 @@ export function ManageRoomsScreen({ route }: ScreenProps) {
       ))}
       {!b.rooms.length && <Notice>Cadastre sua primeira acomodação.</Notice>}
       <Section title="Horários da estadia" />
-      <Field
+      <TimeField
         label="Check-in"
         value={checkIn}
         onChangeText={setCheckIn}
-        maxLength={5}
       />
-      <Field
+      <TimeField
         label="Check-out"
         value={checkOut}
         onChangeText={setCheckOut}
-        maxLength={5}
       />
       {(!validTime(checkIn) || !validTime(checkOut)) && (
         <Notice tone="red">Use o formato HH:MM.</Notice>

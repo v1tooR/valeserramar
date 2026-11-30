@@ -1,9 +1,11 @@
 import { CollectionState } from "../components/CollectionState";
 import { Alert } from "../components/Dialogs";
 import { Tap as Pressable } from "../components/Motion";
-import React, { useState } from "react";
-import { Image, Share, Text, View, useWindowDimensions } from "react-native";
+import React, { useCallback, useMemo, useState } from "react";
+import { Image, Linking, Platform, Share, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { FontAwesome } from "@expo/vector-icons";
 import { photoSource } from "../assets";
+import { FavoriteButton } from "../components/FavoriteButton";
 import { BusinessPhotos, PhotoViewer, businessPhotos } from "../components/BusinessPhotos";
 import { ProductPrice } from "../components/ProductPrice";
 import { useStore } from "../store";
@@ -17,6 +19,7 @@ import {
   money,
 } from "../domain/logic";
 import { businessType } from "../domain/categories";
+import type { Business } from "../domain/models";
 import { catalogFiltersFor } from "../domain/catalog";
 import { contact, directions, openExternal } from "../services/external";
 import { colors as c, styles as s } from "../theme";
@@ -33,7 +36,10 @@ import {
 } from "../components/ui";
 import { BusinessCard } from "../components/BusinessCard";
 import { BusinessMap } from "../components/BusinessMap";
-import { locatedBusinesses } from "../maps/openStreetMap";
+import { locatedBusinesses, nearbyBusinesses, type Coordinates } from "../maps/openStreetMap";
+import { DeviceLocation, type LocationResult } from "../components/DeviceLocation";
+
+const kilometers = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 export function MapScreen() {
   const { state } = useStore(),
     nav = useNav();
@@ -44,6 +50,28 @@ export function MapScreen() {
   const located = locatedBusinesses(businesses);
   const [selectedId, setSelectedId] = useState("");
   const selected = located.find((b) => b.id === selectedId);
+  const [position, setPosition] = useState<Coordinates>();
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<"permission" | "unavailable">();
+  const nearby = useMemo(
+    () => position ? nearbyBusinesses(state.businesses, position).slice(0, 6) : [],
+    [position, state.businesses],
+  );
+  const finishLocation = useCallback((result: LocationResult) => {
+    setLocating(false);
+    if ("position" in result) {
+      setPosition(result.position);
+      setLocationError(undefined);
+    } else {
+      setLocationError(result.error);
+    }
+  }, []);
+
+  function locate() {
+    setLocationError(undefined);
+    setLocating(true);
+  }
+
   return (
     <Page
       title="Mapa de empresas"
@@ -78,8 +106,10 @@ export function MapScreen() {
         empty={!located.length}
         title="Nenhum estabelecimento com localização disponível"
       />
-      {selected && (
+      {locating && <DeviceLocation onResult={finishLocation} />}
+      {selected ? (
         <>
+          <Section title="Local selecionado" action="Limpar seleção" onPress={() => setSelectedId("")} />
           <BusinessCard business={selected} />
           <Button
             title="Como chegar"
@@ -87,12 +117,54 @@ export function MapScreen() {
             onPress={() => directions(selected)}
           />
         </>
+      ) : (
+        <>
+          <Section title="Perto de você" />
+          {!position && !locationError && (
+            <Text style={s.muted}>Use sua localização para encontrar os estabelecimentos mais próximos.</Text>
+          )}
+          {!!locationError && (
+            <Notice tone="amber">
+              {locationError === "permission"
+                ? Platform.OS === "android"
+                  ? "Permita a localização precisa nas configurações do app para calcular as distâncias."
+                  : "Permita o acesso à localização e tente novamente."
+                : "Não foi possível obter sua localização. Verifique se ela está ativada e tente de novo."}
+            </Notice>
+          )}
+          {locationError === "permission" && Platform.OS !== "web" && (
+            <Button secondary title="Abrir configurações" icon="settings" onPress={() => Linking.openSettings()} />
+          )}
+          <Button
+            secondary
+            title={position ? "Atualizar localização" : "Usar minha localização"}
+            icon="navigation"
+            loading={locating}
+            onPress={locate}
+          />
+          {!!position && (
+            <Text style={s.muted}>
+              {nearby.length ? "Distâncias aproximadas em linha reta." : "Nenhum estabelecimento do guia tem coordenadas cadastradas."}
+            </Text>
+          )}
+          {nearby.map(({ business, distance }) => (
+            <BusinessCard
+              key={business.id}
+              business={business}
+              distanceLabel={distance < 0.1 ? "Menos de 0,1 km" : `${kilometers.format(distance)} km`}
+            />
+          ))}
+        </>
       )}
     </Page>
   );
 }
+function hasBanner(business: Business) {
+  return business.segment !== "Hospedagem" && Boolean(business.highlights?.home || business.highlights?.explore);
+}
+
 export function BusinessScreen({ route }: ScreenProps) {
-  const { state, update } = useStore(),
+  const { state } = useStore(),
     nav = useNav();
   const b = state.businesses.find((b) => b.id === route.params?.businessId);
   const [allHours, setAllHours] = useState(false);
@@ -108,8 +180,7 @@ export function BusinessScreen({ route }: ScreenProps) {
     );
   const hotel = b.segment === "Hospedagem",
     restaurant = isRestaurant(b.segment),
-    reservationsAvailable = canReserve(b),
-    favorite = state.favorites.includes(b.id);
+    reservationsAvailable = canReserve(b);
   const { cnpj, email } = b.publicInfo ?? {};
   const infoTitle = b.lodgingType === "Pousadas"
     ? "Informações da pousada"
@@ -171,7 +242,7 @@ export function BusinessScreen({ route }: ScreenProps) {
       {route.params?.preview && (
         <Notice>Prévia do seu anúncio. Publicação depende da aprovação.</Notice>
       )}
-      {photos.length > 0 && <BusinessPhotos photos={photos} onOpen={openPhoto} />}
+      {photos.length > 0 && <BusinessPhotos key={b.id} photos={photos} onOpen={openPhoto} changeCover={!hasBanner(b)} />}
       <View style={s.between}>
         {hotel && !!b.logo && (
           <Image
@@ -216,18 +287,7 @@ export function BusinessScreen({ route }: ScreenProps) {
               )}
             />
           )}
-          <IconButton
-            icon="heart"
-            label={favorite ? "Remover favorito" : "Favoritar"}
-            onPress={() =>
-              update((s) => ({
-                ...s,
-                favorites: favorite
-                  ? s.favorites.filter((x) => x !== b.id)
-                  : [...s.favorites, b.id],
-              }))
-            }
-          />
+          <FavoriteButton business={b} />
         </View>
       </View>
       {checkTimes && <Badge text={`Check-in ${b.checkIn} · Check-out ${b.checkOut}`} />}
@@ -237,12 +297,12 @@ export function BusinessScreen({ route }: ScreenProps) {
           Este estabelecimento não disponibiliza reservas de mesa pelo app.
         </Notice>
       )}
-      <View style={[s.row, { justifyContent: "space-around" }]}>
+      <View style={styles.contactActions}>
         {(
           [
             {
               title: "WhatsApp",
-              icon: "message-circle",
+              icon: "whatsapp",
               action: () => contact(b),
             },
             {
@@ -265,16 +325,14 @@ export function BusinessScreen({ route }: ScreenProps) {
             key={item.title}
             accessibilityRole="button"
             onPress={item.action}
-            style={{
-              alignItems: "center",
-              padding: 12,
-              borderRadius: 12,
-              backgroundColor: c.soft,
-              gap: 8,
-            }}
+            style={styles.contactButton}
           >
-            <Icon name={item.icon} />
-            <Text style={{ fontSize: 12, color: c.dark }}>{item.title}</Text>
+            {item.icon === "whatsapp" ? (
+              <FontAwesome name="whatsapp" size={26} color={c.green} />
+            ) : (
+              <Icon name={item.icon} size={24} />
+            )}
+            <Text style={styles.contactLabel}>{item.title}</Text>
           </Pressable>
         ))}
       </View>
@@ -406,7 +464,30 @@ export function GalleryScreen({ route }: ScreenProps) {
   }
   return (
     <Page title="Fotos" subtitle={b.name} scroll={false}>
-      <PhotoViewer photos={photos} initialIndex={route.params?.photoIndex ?? 0} />
+      <PhotoViewer
+        photos={photos}
+        initialIndex={route.params?.photoIndex ?? 0}
+        banner={hasBanner(b)}
+      />
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  contactActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  contactButton: {
+    flexBasis: "22%",
+    flexGrow: 1,
+    minHeight: 70,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: c.soft,
+    borderWidth: 1,
+    borderColor: c.border,
+    gap: 6,
+  },
+  contactLabel: { color: c.dark, fontSize: 12, fontWeight: "600", textAlign: "center" },
+});

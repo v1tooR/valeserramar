@@ -2,7 +2,7 @@ import { expect, it, jest } from "@jest/globals";
 import React from "react";
 import { Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { Button, Toggle } from "../src/components/ui";
+import { Button, Chip, Toggle } from "../src/components/ui";
 import {
   quoteAdvertiserPlan,
   type AdvertiserHighlightId,
@@ -53,19 +53,33 @@ jest.mock("../src/components/ui", () => ({
   Notice: ({ children }: React.PropsWithChildren) => children,
   Button: () => null,
   Toggle: () => null,
+  Chip: () => null,
   Icon: () => null,
 }));
 
 const cases: [AdvertiserPlanId, AdvertiserHighlightId[], number][] = [
-  ["annual", [], 80000],
-  ["annual", ["home"], 200000],
-  ["annual", ["category"], 170000],
-  ["annual", ["home", "category"], 290000],
-  ["monthly", [], 8700],
-  ["monthly", ["home"], 18700],
-  ["monthly", ["category"], 16200],
-  ["monthly", ["home", "category"], 26200],
+  ["annual", [], 70000],
+  ["annual", ["home"], 142000],
+  ["annual", ["category"], 118000],
+  ["annual", ["home", "category"], 190000],
+  ["monthly", [], 8000],
+  ["monthly", ["home"], 14000],
+  ["monthly", ["category"], 12000],
+  ["monthly", ["home", "category"], 18000],
 ];
+
+it("soma o primeiro período quando a seleção mistura destaques semanais e mensais", () => {
+  const mixed = quoteAdvertiserPlan({
+    planId: "annual",
+    highlights: ["home", "category"],
+    highlightPeriods: { home: "weekly" },
+  });
+  expect(mixed.highlights).toMatchObject([
+    { id: "home", cents: 2000, interval: "semana" },
+    { id: "category", cents: 4000, interval: "mês" },
+  ]);
+  expect(mixed.totalCents).toBe(76000);
+});
 
 it.each(cases)(
   "calcula o plano %s com destaques %j em %i centavos",
@@ -114,11 +128,19 @@ it.each([false, true])("abre plano e destaques e encaminha ao assinar (autentica
     expect(
       review.root
         .findAllByType(Text)
-        .some((label) => String(label.props.children).includes("2.900,00")),
+        .some((label) => String(label.props.children).includes("1.900,00")),
     ).toBe(true);
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockSaveDraft).not.toHaveBeenCalled();
-    const selection = { planId: "annual", highlights: ["home", "category"] };
+    const week = review.root.findAllByType(Chip).find(({ props }) => props.title.startsWith("Semana"));
+    expect(week?.props.title).toContain("20,00");
+    await act(async () => week?.props.onPress());
+    expect(week?.props.selected).toBe(true);
+    const selection = {
+      planId: "annual",
+      highlights: ["home", "category"],
+      highlightPeriods: { home: "weekly" },
+    };
     const subscribe = review.root.findByType(Button);
     expect(subscribe.props.title).toBe("Assinar plano anual");
     await act(async () => {

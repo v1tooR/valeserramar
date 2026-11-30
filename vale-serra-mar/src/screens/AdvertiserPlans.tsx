@@ -1,12 +1,13 @@
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Button, Icon, Notice, Page, Toggle } from "../components/ui";
+import { Button, Chip, Icon, Notice, Page, Toggle } from "../components/ui";
 import {
   advertiserHighlights,
   advertiserPlans,
   quoteAdvertiserPlan,
   type AdvertiserHighlightId,
   type AdvertiserPlanSelection,
+  type HighlightPeriod,
 } from "../domain/advertiserPlans";
 import { emptyBusiness } from "../domain/catalog";
 import { money } from "../domain/logic";
@@ -78,8 +79,10 @@ export function AdvertiserPlanTotals({
 }: {
   selection: AdvertiserPlanSelection;
 }) {
-  const { plan, highlights, totalCents } = quoteAdvertiserPlan(selection);
-  const annualWithHighlights = plan.id === "annual" && highlights.length > 0;
+  const { plan, highlights, includesWeekly, totalCents } =
+    quoteAdvertiserPlan(selection);
+  const annualEstimate =
+    plan.id === "annual" && highlights.length > 0 && !includesWeekly;
   return (
     <View style={[s.card, styles.summary]} accessibilityLiveRegion="polite">
       <Text accessibilityRole="header" style={s.heading}>
@@ -94,21 +97,30 @@ export function AdvertiserPlanTotals({
       {highlights.map((highlight) => (
         <View key={highlight.id} style={styles.line}>
           <Text style={[s.body, s.grow]}>{highlight.label}</Text>
-          <Text style={s.body}>{price(highlight.monthlyCents, "mês")}</Text>
+          <Text style={s.body}>
+            {price(highlight.cents, highlight.interval)}
+          </Text>
         </View>
       ))}
       <View style={s.divider} />
       <Text style={styles.totalLabel}>
-        {annualWithHighlights
-          ? "Total estimado em 12 meses"
-          : "Total promocional"}
+        {includesWeekly
+          ? "Total inicial estimado"
+          : annualEstimate
+            ? "Total estimado em 12 meses"
+            : "Total promocional"}
       </Text>
       <Text style={styles.promotionalPrice}>
-        {annualWithHighlights
+        {annualEstimate || includesWeekly
           ? money(totalCents / 100)
           : price(totalCents, plan.interval)}
       </Text>
-      {annualWithHighlights && (
+      {includesWeekly && (
+        <Text style={s.muted}>
+          Soma do plano e do primeiro período de cada destaque.
+        </Text>
+      )}
+      {annualEstimate && (
         <Text style={s.muted}>
           Inclui o plano anual e 12 meses dos destaques selecionados.
         </Text>
@@ -119,7 +131,10 @@ export function AdvertiserPlanTotals({
 
 export function startBusinessRegistration(
   nav: ReturnType<typeof useNav>,
-  { state, saveDraft }: Pick<ReturnType<typeof useStore>, "state" | "saveDraft">,
+  {
+    state,
+    saveDraft,
+  }: Pick<ReturnType<typeof useStore>, "state" | "saveDraft">,
   selection: AdvertiserPlanSelection,
   phone = state.profile?.phone || "",
 ) {
@@ -135,7 +150,8 @@ export function startBusinessRegistration(
 
   const stack = nav.getState();
   const previousRoutes = stack.routes.slice(0, -1);
-  if (previousRoutes.at(-1)?.name === "BusinessPlanReview") previousRoutes.pop();
+  if (previousRoutes.at(-1)?.name === "BusinessPlanReview")
+    previousRoutes.pop();
   if (previousRoutes.at(-1)?.name === "BusinessWelcome") previousRoutes.pop();
   nav.reset({
     ...stack,
@@ -155,6 +171,9 @@ export function BusinessPlanReviewScreen({ route }: ScreenProps) {
   const nav = useNav();
   const store = useStore();
   const [highlights, setHighlights] = useState<AdvertiserHighlightId[]>([]);
+  const [periods, setPeriods] = useState<
+    Partial<Record<AdvertiserHighlightId, HighlightPeriod>>
+  >({});
   const planId = route.params?.advertiserPlanId;
   const plan =
     planId && Object.hasOwn(advertiserPlans, planId)
@@ -170,7 +189,16 @@ export function BusinessPlanReviewScreen({ route }: ScreenProps) {
       </Page>
     );
 
-  const selection = { planId: plan.id, highlights };
+  const highlightPeriods = Object.fromEntries(
+    highlights
+      .filter((id) => periods[id] === "weekly")
+      .map((id) => [id, "weekly" as const]),
+  );
+  const selection: AdvertiserPlanSelection = {
+    planId: plan.id,
+    highlights,
+    ...(Object.keys(highlightPeriods).length ? { highlightPeriods } : {}),
+  };
 
   function subscribe() {
     if (!store.state.authenticated) {
@@ -196,7 +224,7 @@ export function BusinessPlanReviewScreen({ route }: ScreenProps) {
           Destaques opcionais
         </Text>
         <Text style={s.muted}>
-          Escolha onde destacar seu anúncio. Cada destaque tem valor mensal.
+          Escolha onde destacar seu anúncio e por qual período.
         </Text>
       </View>
       <View style={styles.options}>
@@ -210,7 +238,11 @@ export function BusinessPlanReviewScreen({ route }: ScreenProps) {
           >
             <Toggle
               title={highlight.label}
-              subtitle={price(highlight.monthlyCents, "mês")}
+              subtitle={
+                highlights.includes(highlight.id)
+                  ? undefined
+                  : `${price(highlight.monthlyCents, "mês")} · ${price(highlight.weeklyCents, "semana")}`
+              }
               value={highlights.includes(highlight.id)}
               onChange={(enabled) =>
                 setHighlights((current) =>
@@ -220,6 +252,30 @@ export function BusinessPlanReviewScreen({ route }: ScreenProps) {
                 )
               }
             />
+            {highlights.includes(highlight.id) && (
+              <View style={s.wrap}>
+                <Chip
+                  title={`Mês · ${money(highlight.monthlyCents / 100)}`}
+                  selected={periods[highlight.id] !== "weekly"}
+                  onPress={() =>
+                    setPeriods((current) => ({
+                      ...current,
+                      [highlight.id]: "monthly",
+                    }))
+                  }
+                />
+                <Chip
+                  title={`Semana · ${money(highlight.weeklyCents / 100)}`}
+                  selected={periods[highlight.id] === "weekly"}
+                  onPress={() =>
+                    setPeriods((current) => ({
+                      ...current,
+                      [highlight.id]: "weekly",
+                    }))
+                  }
+                />
+              </View>
+            )}
           </View>
         ))}
       </View>

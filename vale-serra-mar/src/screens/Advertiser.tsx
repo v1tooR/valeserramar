@@ -21,7 +21,7 @@ import {
   Section,
   Toggle,
 } from "../components/ui";
-import { Calendar } from "../components/Calendar";
+import { DateField } from "../components/FormFields";
 export function ReviewStatusScreen({ route }: ScreenProps) {
   const { state } = useStore(),
     nav = useNav();
@@ -241,10 +241,11 @@ export function ManageReservationsScreen() {
         Agenda de solicitações com confirmação manual. As datas selecionadas
         filtram os pedidos recebidos.
       </Notice>
-      <Calendar
+      <DateField
+        label="Filtrar pela data da reserva"
         start={day}
         pastAllowed
-        onSelect={(value) => setDay(day === value ? "" : value)}
+        onChange={setDay}
       />
       {!!day && (
         <Button

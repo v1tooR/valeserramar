@@ -1,3 +1,4 @@
+import { DateField, PhoneField, TimeField } from "../components/FormFields";
 import { Alert } from "../components/Dialogs";
 import { errorMessage } from "../api/client";
 import { Tap as Pressable } from "../components/Motion";
@@ -27,7 +28,6 @@ import {
   Section,
   Stepper,
 } from "../components/ui";
-import { Calendar } from "../components/Calendar";
 import { contact, directions } from "../services/external";
 export function BookingScreen({ route }: ScreenProps) {
   const { state, addReservation } = useStore(),
@@ -36,8 +36,7 @@ export function BookingScreen({ route }: ScreenProps) {
   const requestKey = useRef({ fingerprint: "", id: uid() });
   const b = state.businesses.find((b) => b.id === route.params?.businessId);
   const [start, setStart] = useState(dateKey(new Date())),
-    [end, setEnd] = useState(""),
-    [choosingEnd, setChoosingEnd] = useState(false);
+    [end, setEnd] = useState("");
   const [adults, setAdults] = useState(2),
     [children, setChildren] = useState(0),
     [time, setTime] = useState("19:00");
@@ -124,46 +123,21 @@ export function BookingScreen({ route }: ScreenProps) {
         A solicitação precisa ser confirmada pelo estabelecimento. Nenhum
         pagamento será cobrado agora.
       </Notice>
-      <View style={s.row}>
-        <Chip
-          title={
-            hotel
-              ? `Check-in · ${displayDate(start)}`
-              : `Data · ${displayDate(start)}`
-          }
-          selected={!choosingEnd}
-          onPress={() => setChoosingEnd(false)}
-        />
-        {hotel && (
-          <Chip
-            title={`Check-out · ${end ? displayDate(end) : "Escolher"}`}
-            selected={choosingEnd}
-            onPress={() => setChoosingEnd(true)}
-          />
-        )}
-      </View>
-      <Calendar
+      <DateField
+        label={hotel ? "Período da estadia" : "Data da reserva"}
         start={start}
-        end={hotel ? end : ""}
-        onSelect={(day) => {
+        end={hotel ? end : undefined}
+        onChange={(checkIn, checkOut) => {
+          setStart(checkIn);
+          setEnd(checkOut);
           setError("");
-          if (hotel && choosingEnd) {
-            setEnd(day);
-          } else {
-            setStart(day);
-            if (day >= end) setEnd("");
-            setChoosingEnd(hotel);
-          }
         }}
       />
       {!hotel && (
-        <Field
-          label="Horário (HH:MM)"
+        <TimeField
+          label="Horário"
           value={time}
           onChangeText={setTime}
-          placeholder="19:00"
-          keyboardType="numbers-and-punctuation"
-          maxLength={5}
         />
       )}
       <Stepper
@@ -204,12 +178,10 @@ export function BookingScreen({ route }: ScreenProps) {
         onChangeText={setName}
         autoComplete="name"
       />
-      <Field
+      <PhoneField
         label="Telefone com DDD"
         value={phone}
         onChangeText={setPhone}
-        keyboardType="phone-pad"
-        autoComplete="tel"
       />
       <Field
         label="Observações (opcional)"

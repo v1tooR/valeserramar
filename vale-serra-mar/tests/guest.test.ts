@@ -2,11 +2,16 @@ import { it, expect, jest } from "@jest/globals";
 import React from "react";
 import { create, act, type ReactTestRenderer } from "react-test-renderer";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, TextInput } from "react-native";
 import { StoreProvider } from "../src/store";
 import { ChooseCityScreen } from "../src/screens/ChooseCity";
 import { Tap } from "../src/components/Motion";
-import { BrandHeader } from "../src/components/ui";
+import { BrandHeader, Button } from "../src/components/ui";
+import {
+  DateField,
+  TimeField,
+  formatPhone,
+} from "../src/components/FormFields";
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn<() => Promise<null>>().mockResolvedValue(null),
   setItemAsync: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
@@ -180,10 +185,7 @@ it("mantém a cidade na linha da logo com reticências e acesso ao seletor", asy
       flexWrap: "nowrap",
       alignItems: "center",
     });
-    expect(StyleSheet.flatten(logo.props.style)).toMatchObject({
-      width: "40%",
-      maxWidth: 128,
-    });
+    expect(StyleSheet.flatten(logo.props.style)).toMatchObject({ width: 44 });
     expect(StyleSheet.flatten(location.props.style)).toMatchObject({
       flexShrink: 1,
       minWidth: 0,
@@ -199,5 +201,85 @@ it("mantém a cidade na linha da logo com reticências e acesso ao seletor", asy
   } finally {
     await act(async () => view?.unmount());
     await AsyncStorage.removeItem(key);
+  }
+});
+
+it("aplica o intervalo de hospedagem só depois da confirmação", async () => {
+  const onChange = jest.fn();
+  let view!: ReactTestRenderer;
+  try {
+    await act(async () => {
+      view = create(
+        React.createElement(DateField, {
+          label: "Período da estadia",
+          start: "2030-12-01",
+          end: "",
+          pastAllowed: true,
+          onChange,
+        }),
+      );
+    });
+    const tap = (label: string) =>
+      view.root
+        .findAllByType(Tap)
+        .find(({ props }) => props.accessibilityLabel === label)!;
+    const apply = () =>
+      view.root
+        .findAllByType(Button)
+        .find(({ props }) => props.title === "Aplicar")!;
+    await act(async () => tap("Período da estadia").props.onPress());
+    expect(apply().props.disabled).toBe(true);
+    await act(async () => tap("2030-12-01").props.onPress());
+    await act(async () => tap("2030-12-08").props.onPress());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(apply().props.disabled).toBe(false);
+    await act(async () => apply().props.onPress());
+    expect(onChange).toHaveBeenCalledWith("2030-12-01", "2030-12-08");
+  } finally {
+    await act(async () => view?.unmount());
+  }
+});
+
+it("formata celulares, fixos e números com DDD e código do Brasil", () => {
+  expect(formatPhone("12999999999")).toBe("(12) 99999-9999");
+  expect(formatPhone("1233334444")).toBe("(12) 3333-4444");
+  expect(formatPhone("+55 (12) 99999-9999")).toBe("+55 (12) 99999-9999");
+  expect(formatPhone("")).toBe("");
+});
+
+it("aplica horários válidos no formato de 24 horas", async () => {
+  const onChangeText = jest.fn();
+  let view!: ReactTestRenderer;
+  try {
+    await act(async () => {
+      view = create(
+        React.createElement(TimeField, {
+          label: "Horário",
+          value: "19:00",
+          onChangeText,
+        }),
+      );
+    });
+    const tap = view.root
+      .findAllByType(Tap)
+      .find(({ props }) => props.accessibilityLabel === "Horário")!;
+    await act(async () => tap.props.onPress());
+    const apply = () =>
+      view.root
+        .findAllByType(Button)
+        .find(({ props }) => props.title === "Aplicar")!;
+    const field = (label: string) =>
+      view.root
+        .findAllByType(TextInput)
+        .find(({ props }) => props.accessibilityLabel === label)!;
+    await act(async () => field("Hora").props.onChangeText("25"));
+    expect(apply().props.disabled).toBe(true);
+    await act(async () => field("Hora").props.onChangeText("8"));
+    await act(async () => field("Minutos").props.onChangeText("5"));
+    expect(apply().props.disabled).toBe(false);
+    await act(async () => apply().props.onPress());
+    expect(onChangeText).toHaveBeenCalledWith("08:05");
+  } finally {
+    await act(async () => view?.unmount());
   }
 });
