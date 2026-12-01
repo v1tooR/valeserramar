@@ -7,6 +7,7 @@ import { FontAwesome } from "@expo/vector-icons";
 import { photoSource } from "../assets";
 import { FavoriteButton } from "../components/FavoriteButton";
 import { BusinessPhotos, PhotoViewer, businessPhotos } from "../components/BusinessPhotos";
+import { LodgingBookingSection } from "../components/LodgingBookingSection";
 import { ProductPrice } from "../components/ProductPrice";
 import { useStore } from "../store";
 import { useNav, type ScreenProps } from "../navigation";
@@ -181,11 +182,15 @@ export function BusinessScreen({ route }: ScreenProps) {
   const hotel = b.segment === "Hospedagem",
     restaurant = isRestaurant(b.segment),
     reservationsAvailable = canReserve(b);
+  const lodgingDetails = hotel ? b.lodgingBookingInfo : undefined;
+  const reservationMessage = lodgingDetails
+    ? "Olá! Encontrei a hospedagem no Vale, Serra e Mar. Gostaria de consultar disponibilidade e valores."
+    : undefined;
   const { cnpj, email } = b.publicInfo ?? {};
   const infoTitle = b.lodgingType === "Pousadas"
     ? "Informações da pousada"
     : "Informações do estabelecimento";
-  const checkTimes = hotel && !!b.checkIn && !!b.checkOut;
+  const checkTimes = hotel && !lodgingDetails && !!b.checkIn && !!b.checkOut;
   const showHours = !hotel || b.hours.some((hour) => hour.open);
   const address = [b.address, b.number, b.district, b.city && `${b.city} - SP`, b.cep && `CEP ${b.cep}`]
     .filter(Boolean)
@@ -230,9 +235,13 @@ export function BusinessScreen({ route }: ScreenProps) {
             )}
             {!restaurant && !reservationsAvailable && (
               <Button
-                title="Entrar em contato"
+                title={
+                  lodgingDetails && b.phone
+                    ? "Consultar reserva pelo WhatsApp"
+                    : "Entrar em contato"
+                }
                 icon="message-circle"
-                onPress={() => contact(b)}
+                onPress={() => contact(b, reservationMessage)}
               />
             )}
           </>
@@ -303,7 +312,7 @@ export function BusinessScreen({ route }: ScreenProps) {
             {
               title: "WhatsApp",
               icon: "whatsapp",
-              action: () => contact(b),
+              action: () => contact(b, reservationMessage),
             },
             {
               title: "Ligar",
@@ -336,6 +345,9 @@ export function BusinessScreen({ route }: ScreenProps) {
           </Pressable>
         ))}
       </View>
+      {lodgingDetails && (
+        <LodgingBookingSection business={b} details={lodgingDetails} />
+      )}
       {offers.length > 0 && (
         <>
           <Section title="Ofertas" />

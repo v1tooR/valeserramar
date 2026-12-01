@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { lockPaidAccountContract } from "./asaas-subscriptions.js";
 import { row, rows, transaction } from "./db.js";
+import { lodgingInfoFor } from "./lodging-info.js";
 import { checkGalleryLimit } from "./media.js";
 import { fail, hash, parse, session } from "./security.js";
 import {
@@ -18,6 +20,7 @@ export function requireId(id) {
 }
 export const businessView = (record, owner) => ({
   ...record.data,
+  lodgingBookingInfo: lodgingInfoFor(record),
   id: record.id,
   status: record.status,
   correction: owner ? record.correction : "",
@@ -115,7 +118,7 @@ async function checkImages(db, urls, accountId, origin) {
   }
 }
 
-export function catalogRoutes(app, db, origin) {
+export function catalogRoutes(app, db, origin, { requireRegistrationPayment = false } = {}) {
   app.get("/catalog", async () => {
     const businesses = await rows(
       db,
@@ -187,7 +190,11 @@ export function catalogRoutes(app, db, origin) {
         const changed = await row(
           client,
           "UPDATE vsm.businesses SET data=$2, status=CASE WHEN status='Aprovado' THEN 'Rascunho' ELSE status END WHERE id=$1 RETURNING *",
-          [b.id, { ...data, publicInfo: b.data.publicInfo }],
+          [b.id, {
+            ...data,
+            publicInfo: b.data.publicInfo,
+            lodgingBookingInfo: b.data.lodgingBookingInfo,
+          }],
         );
         return businessView(changed, true);
       });
@@ -197,18 +204,22 @@ export function catalogRoutes(app, db, origin) {
       accountId + ":business",
       data,
       async (client) => {
-        const owner = await row(client, "SELECT id FROM vsm.accounts WHERE id=$1 AND deleted_at IS NULL FOR SHARE", [accountId]);
+        const owner = await row(client, "SELECT id FROM vsm.accounts WHERE id=$1 AND deleted_at IS NULL FOR NO KEY UPDATE", [accountId]);
         if (!owner) fail(401, "Sessão inválida ou expirada.");
+        const contract = await lockPaidAccountContract(client, accountId);
+        if (requireRegistrationPayment && !contract)
+          fail(402, "Confirme o pagamento da assinatura antes de cadastrar o estabelecimento.");
         checkGalleryLimit(data.gallery);
         await checkImages(client, images, accountId, origin);
-        return businessView(
-          await row(
-            client,
-            "INSERT INTO vsm.businesses(id,owner_id,data) VALUES($1,$2,$3) RETURNING *",
-            [randomUUID(), accountId, data],
-          ),
-          true,
+        const business = await row(
+          client,
+          "INSERT INTO vsm.businesses(id,owner_id,data) VALUES($1,$2,$3) RETURNING *",
+          [randomUUID(), accountId, data],
         );
+        if (contract)
+          await client.query("UPDATE vsm.asaas_contracts SET business_id=$2,account_id=NULL WHERE id=$1",
+            [contract.id, business.id]);
+        return businessView(business, true);
       },
     );
     return reply.code(201).send(created);
@@ -376,7 +387,7 @@ export function catalogRoutes(app, db, origin) {
     return (
       (await row(
         db,
-        'SELECT status,plan,amount::float8 AS amount,due_date::text AS "dueDate" FROM vsm.subscriptions WHERE business_id=$1',
+        'SELECT status,plan,amount::float8 AS amount,due_date::text AS "dueDate" FROM vsm.display_subscriptions WHERE business_id=$1',
         [b.id],
       )) ?? {
         status: "Não contratada",

@@ -129,9 +129,13 @@ Reservas são solicitadas pelo visitante e decididas manualmente pelo anunciante
 
 ## Limites desta entrega
 
-- Assinatura consulta o registro no banco. Não há plano, checkout, cobrança
-  Asaas ou webhook ativo. Indicadores de reserva são reais e as contagens de
-  visualização e contato ainda não coletam eventos.
+- Na distribuição direta do Android, o anunciante paga o plano mensal ou anual
+  pelo checkout do Asaas antes de cadastrar um estabelecimento. O pagamento
+  confirmado fica vinculado à conta até o envio do cadastro. Na VPS, habilite
+  `VSM_ASAAS_CHECKOUT_ENABLED=1` após configurar `ASAAS_PRODUCTION_API_KEY`,
+  `ASAAS_WEBHOOK_TOKEN` e o webhook `POST /webhooks/asaas/assinaturas`.
+  Guarde as credenciais no backend. Indicadores de reserva são reais e as
+  contagens de visualização e contato ainda não coletam eventos.
 - O mapa só marca locais com coordenadas preenchidas. A API valida os limites
   das coordenadas e não geocodifica endereços automaticamente.
 - O login atual não tem verificação de e-mail, recuperação de senha nem renovação

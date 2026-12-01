@@ -1,5 +1,6 @@
 import { deleteAccountData } from "../account-deletion.js";
-import { row, transaction } from "../db.js";
+import { requireNoAsaasContracts } from "../asaas-subscriptions.js";
+import { row, rows, transaction } from "../db.js";
 import { fail } from "../security.js";
 import { highlightLock } from "./data.js";
 
@@ -34,6 +35,10 @@ export async function setAdvertiserInTrash(db, { id, version, removing, reviewer
   await transaction(db, async (client) => {
     if (removing) await client.query("SELECT pg_advisory_xact_lock($1)", [highlightLock]);
     await lockAdvertiser(client, id, version, !removing);
+    if (removing) {
+      const businesses = await rows(client, "SELECT id FROM vsm.businesses WHERE owner_id=$1 FOR UPDATE", [id]);
+      await requireNoAsaasContracts(client, businesses.map((business) => business.id), id);
+    }
     await client.query(`UPDATE vsm.accounts SET deleted_at=CASE WHEN $2::boolean THEN now() ELSE NULL END
       WHERE id=$1`, [id, removing]);
     if (removing) {

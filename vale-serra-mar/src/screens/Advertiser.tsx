@@ -1,8 +1,9 @@
         import { Alert } from "../components/Dialogs";
-import { repository } from "../api/repository";
+import { ApiError, errorMessage } from "../api/client";
+import { repository, type AdvertiserBillingPlan } from "../api/repository";
 import { useRemote, RemoteStatus } from "../components/RemoteStatus";
-import React, { useState } from "react";
-import { Text, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { AppState, Platform, Text, View } from "react-native";
 import { uid, useStore } from "../store";
 import { useNav, type ScreenProps } from "../navigation";
 import { money, isRestaurant, displayDate, dateKey } from "../domain/logic";
@@ -22,6 +23,9 @@ import {
   Toggle,
 } from "../components/ui";
 import { DateField } from "../components/FormFields";
+import { openExternal } from "../services/external";
+import type { AdvertiserPlanSelection } from "../domain/advertiserPlans";
+import { startBusinessRegistration } from "./AdvertiserPlans";
 export function ReviewStatusScreen({ route }: ScreenProps) {
   const { state } = useStore(),
     nav = useNav();
@@ -89,6 +93,11 @@ export function ReviewStatusScreen({ route }: ScreenProps) {
           onPress={() => nav.navigate("BusinessWizard", { businessId: b.id })}
         />
       )}
+      <Row
+        title="Assinatura"
+        icon="credit-card"
+        onPress={() => nav.navigate("Subscription", { businessId: b.id })}
+      />
     </Page>
   );
 }
@@ -100,10 +109,16 @@ export function DashboardScreen() {
     return (
       <Page brand tab="Dashboard" advertiser>
         <Text style={s.title}>Meu negócio</Text>
-        <Notice>Comece cadastrando seu estabelecimento.</Notice>
+        <Notice>Escolha um plano de anúncio e pague para liberar o cadastro do estabelecimento.</Notice>
         <Button
-          title="Cadastrar meu negócio"
+          title="Ver planos de anúncio"
           onPress={() => nav.navigate("BusinessWelcome")}
+        />
+        <Row
+          title="Assinatura"
+          subtitle="Acompanhe o pagamento ou continue o cadastro"
+          icon="credit-card"
+          onPress={() => nav.navigate("Subscription", { accountSubscription: true })}
         />
       </Page>
     );
@@ -474,43 +489,179 @@ export function AccountScreen() {
     </Page>
   );
 }
-export function SubscriptionScreen() {
-  const { state } = useStore(), nav = useNav();
-  const business = state.businesses.find((b) => b.owner && b.id === state.businessId);
-  if (!business || business.id.startsWith("draft-"))
-    return (
-      <Page title="Assinatura">
-        <Notice>Os dados da assinatura ficam disponíveis após o envio do cadastro do estabelecimento.</Notice>
-        <Button title="Meu negócio" onPress={() => nav.navigate("Dashboard")} />
-      </Page>
-    );
-  return <SubscriptionDetails businessId={business.id} />;
+export function SubscriptionScreen({ route }: ScreenProps) {
+  const store = useStore();
+  const nav = useNav();
+  const selection = route.params?.advertiserPlanSelection;
+  const business = store.state.businesses.find((b) => b.owner &&
+    b.id === (route.params?.businessId ?? store.state.businessId));
+  const businessId = route.params?.accountSubscription || business?.id.startsWith("draft-")
+    ? undefined : business?.id;
+  return (
+    <SubscriptionDetails
+      key={businessId ?? "account"}
+      businessId={businessId}
+      selectedPlan={selection?.planId}
+      onRegister={(planId) => startBusinessRegistration(nav, store,
+        selection?.planId === planId ? selection : { planId, highlights: [] })}
+    />
+  );
 }
 
-function SubscriptionDetails({ businessId }: { businessId: string }) {
+function SubscriptionDetails({ businessId, selectedPlan, onRegister }: {
+  businessId?: string;
+  selectedPlan?: AdvertiserPlanSelection["planId"];
+  onRegister: (planId: AdvertiserPlanSelection["planId"]) => void;
+}) {
+  const nav = useNav();
+  const directCheckout =
+    Platform.OS === "android" && process.env.EXPO_PUBLIC_VSM_ASAAS_DIRECT_CHECKOUT === "1";
+  const [pending, setPending] = useState(false);
+  const [actionError, setActionError] = useState("");
   const data = useRemote(
-    () => repository.subscription(businessId),
+    async () => {
+      const [subscription, billing] = await Promise.all([
+        businessId ? repository.subscription(businessId) : null,
+        repository.advertiserBilling(businessId).catch((error: unknown) => {
+          if (error instanceof ApiError && error.status === 404) return null;
+          throw error;
+        }),
+      ]);
+      return { subscription, billing };
+    },
     [businessId],
   );
+  const billing = data.value?.billing;
+  const subscription = data.value?.subscription ?? billing?.subscription;
+  const registrationPlan = billing?.canRegister ? billing.subscription?.planId : null;
+  const plans = selectedPlan ? billing?.plans.filter((plan) => plan.id === selectedPlan) : billing?.plans;
+
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active" && nav.isFocused()) void data.reload();
+    });
+    return () => listener.remove();
+  }, [data.reload, nav]);
+
+  async function paymentAction(action: () => Promise<unknown>) {
+    setPending(true);
+    setActionError("");
+    try {
+      await action();
+      await data.reload();
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function confirmPlan(plan: AdvertiserBillingPlan) {
+    const period = plan.id === "monthly" ? "mês" : "ano";
+    Alert.alert(
+      "Assinar plano " + plan.label.toLowerCase(),
+      money(plan.amountCents / 100) + " por " + period + " no cartão, com renovação automática pelo mesmo valor até o cancelamento.",
+      [
+        { text: "Voltar", style: "cancel" },
+        {
+          text: "Abrir checkout",
+          onPress: () => void paymentAction(async () => {
+            const { url } = await repository.startAdvertiserCheckout(businessId, plan);
+            await openExternal(url);
+          }),
+        },
+      ],
+    );
+  }
+
+  function confirmCancellation() {
+    Alert.alert(
+      "Cancelar contratação?",
+      "O checkout é encerrado ou a renovação é cancelada. Um período já pago continua válido até o fim.",
+      [
+        { text: "Voltar", style: "cancel" },
+        {
+          text: "Confirmar cancelamento",
+          style: "destructive",
+          onPress: () => void paymentAction(() => repository.cancelAdvertiserBilling(businessId)),
+        },
+      ],
+    );
+  }
+  async function refreshPayment() {
+    if (!billing?.canCancel) {
+      await data.reload();
+      return;
+    }
+    await paymentAction(async () => {
+      try {
+        await repository.refreshAdvertiserBilling(businessId);
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
+    });
+  }
   return (
     <Page title="Assinatura">
-      <Text style={s.title}>Sua participação no guia</Text>
+      <Text style={s.title}>{businessId ? "Sua participação no guia" : "Assinatura do anunciante"}</Text>
+      {!businessId && (
+        <Text style={s.muted}>Assim que o pagamento for confirmado, você poderá cadastrar seu estabelecimento.</Text>
+      )}
       <RemoteStatus resource={data} />
-      {data.value && (
+      {!!actionError && <Notice tone="red">{actionError}</Notice>}
+      {subscription && (
         <View style={s.card}>
-          <Badge text={data.value.status} />
+          <Badge text={subscription.status} />
           <Text style={s.heading}>
-            {data.value.plan || "Nenhum plano contratado"}
+            {subscription.plan || "Nenhum plano contratado"}
           </Text>
-          {data.value.amount !== null && (
-            <Text style={s.title}>{money(data.value.amount)}</Text>
+          {subscription.amount !== null && (
+            <Text style={s.title}>{money(subscription.amount)}</Text>
           )}
-          {data.value.dueDate && (
+          {subscription.dueDate && (
             <Text style={s.muted}>
-              Vencimento: {displayDate(data.value.dueDate)}
+              Vencimento: {displayDate(subscription.dueDate)}
             </Text>
           )}
         </View>
+      )}
+      {registrationPlan && (
+        <Button title="Cadastrar estabelecimento" icon="arrow-right" disabled={pending}
+          onPress={() => onRegister(registrationPlan)} />
+      )}
+      {directCheckout && billing?.canCheckout && (
+        <View style={s.card}>
+          <Section title="Planos de anúncio" />
+          <Text style={s.muted}>Assinatura recorrente no cartão de crédito pelo Asaas.</Text>
+          {plans?.map((plan) => (
+            <Button key={plan.id}
+              title={plan.label + " · " + money(plan.amountCents / 100) + (plan.id === "monthly" ? " / mês" : " / ano")}
+              icon="credit-card" disabled={pending} onPress={() => confirmPlan(plan)}
+            />
+          ))}
+        </View>
+      )}
+      {directCheckout && billing?.checkoutUrl && (
+        <Button title="Continuar pagamento no Asaas" icon="external-link"
+          disabled={pending} onPress={() => {
+            if (billing.checkoutUrl) void openExternal(billing.checkoutUrl);
+          }} />
+      )}
+      {!businessId && data.value && !registrationPlan &&
+        (!billing || (!billing.canCancel && (!billing.canCheckout || !directCheckout))) && (
+          <Notice tone="amber">A contratação de assinaturas está indisponível nesta versão do app ou do servidor.</Notice>
+        )}
+      {billing?.canCancel && (
+        <Button title="Cancelar contratação ou renovação" secondary disabled={pending}
+          onPress={confirmCancellation} />
+      )}
+      {billing && (
+        <Button title="Atualizar assinatura" icon="refresh-cw" secondary disabled={pending || data.loading}
+          onPress={() => void refreshPayment()} />
+      )}
+      {businessId && (
+        <Row title="Assinatura de outro estabelecimento" icon="credit-card"
+          onPress={() => nav.push("Subscription", { accountSubscription: true })} />
       )}
       <Notice>
         Os pagamentos de produtos e reservas são combinados diretamente com o

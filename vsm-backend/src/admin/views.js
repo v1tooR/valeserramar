@@ -1,4 +1,5 @@
 import { uuid } from "../catalog.js";
+import { lodgingInfoFor, lodgingLimits, lodgingUrl } from "../lodging-info.js";
 import { maxGalleryPhotos } from "../media.js";
 import { canReview, reviewStates } from "../moderation.js";
 import { bookingStatuses, businessStatuses, canHighlight, highlightLimit, highlightPlacements } from "./data.js";
@@ -425,7 +426,80 @@ function highlightSettings(business, counts, session) {
   </section>`;
 }
 
-export function businessPage({ business: b, products, activity, subscription, bookings: totals, highlights }, session, origin, action, { created, edited, restored, highlightSaved } = {}) {
+export function lodgingInfoPage(business, session, info = {}, {
+  searchEnabled = false, topic = "", notice = "", error = "",
+} = {}) {
+  const path = stores + "/" + business.id;
+  const query = new URLSearchParams({
+    q: [business.data.name, business.data.address, business.data.number, business.data.city, "reservas"]
+      .filter(Boolean).join(" "),
+  });
+  const textarea = (name, label, value, limit, rows) => `<label class="form-wide">${label}
+    <textarea name="${name}" rows="${rows}" maxlength="${limit}">${e(value)}</textarea></label>`;
+  const pairs = (prefix, key, label, entries, count, limit, type) =>
+    Array.from({ length: count }, (_, index) => {
+      const title = prefix + "-label-" + index;
+      const value = prefix + "-" + key + "-" + index;
+      return `<div class="registration-fields">
+        ${registrationInput({ [title]: entries?.[index]?.label }, title, "Título " + (index + 1), 70)}
+        ${registrationInput({ [value]: entries?.[index]?.[key] }, value, label + " " + (index + 1), limit, false, type)}
+      </div>`;
+    }).join("");
+  const sources = one(info.sources).filter((link) => lodgingUrl.safeParse(link).success);
+  return layout("Estadia e reservas", "businesses", session, `
+    <form class="registration-form stack" method="post" action="${path}/reservas">
+      ${csrf(session)}<input type="hidden" name="version" value="${e(business.version)}">
+      ${notice ? `<p class="alert" role="status">${e(notice)}</p>` : ""}
+      ${error ? `<p class="alert error" role="alert">${e(error)}</p>` : ""}
+      <section class="card padded stack">
+        <h2>Pesquisar dados de ${e(business.data.name)}</h2>
+        <p class="muted">${e([business.data.address, business.data.number, business.data.city].filter(Boolean).join(", "))}</p>
+        ${searchEnabled ? `
+          ${registrationInput({ topic }, "topic", "Outro detalhe a pesquisar (opcional)", 120)}
+          <p class="muted">Use a busca para sugerir horários, tipos de acomodação, comodidades, links e políticas da hospedagem.</p>
+          <div class="actions"><button class="button" type="submit" formaction="${path}/reservas/pesquisar">Buscar informações na web</button></div>
+        ` : '<p class="muted">Preencha os dados desta página. A busca automática pode ser habilitada no servidor.</p>'}
+        <a class="text-link" href="https://www.google.com/search?${e(query)}" target="_blank" rel="noopener noreferrer">Pesquisar pelo nome e endereço</a>
+        ${sources.length ? `<div><h3>Fontes para conferir</h3><ul class="plain-list">${sources.map((url) =>
+          `<li><a class="text-link" href="${e(url)}" target="_blank" rel="noopener noreferrer">${e(new URL(url).hostname)}</a></li>`,
+        ).join("")}</ul></div>` : ""}
+      </section>
+      <section class="card padded">
+        <h2>Informações exibidas no app</h2>
+        <div class="registration-fields">
+          ${registrationInput(info, "checkIn", "Horário de check-in", 80)}
+          ${registrationInput(info, "checkOut", "Horário de check-out", 80)}
+          ${textarea("roomSummary", "Tipos de acomodação", info.roomSummary, 320, 2)}
+          ${textarea("amenities", "Comodidades, uma por linha", info.amenities?.join("\n"), 980, 4)}
+          ${textarea("notes", "Orientações para consultar ou reservar", info.notes, 800, 3)}
+        </div>
+        <details class="disclosure"${info.links?.length ? " open" : ""}>
+          <summary>Canais externos de reserva</summary>
+          <div class="stack">
+            <p class="muted">Informe o texto do botão e o link HTTPS de cada canal.</p>
+            ${pairs("link", "url", "Endereço do link", info.links, lodgingLimits.links, 700, "url")}
+          </div>
+        </details>
+        <details class="disclosure"${info.details?.length ? " open" : ""}>
+          <summary>Mais informações</summary>
+          <div class="stack">
+            <p class="muted">Use estes campos para acrescentar informações como política de pets e acessibilidade.</p>
+            ${pairs("detail", "value", "Informação", info.details, lodgingLimits.details, 360, "text")}
+          </div>
+        </details>
+        <details class="disclosure">
+          <summary>Endereços das fontes</summary>
+          ${textarea("sources", "Links HTTPS, um por linha", info.sources?.join("\n"), 4205, 4)}
+        </details>
+      </section>
+      <div class="actions"><button class="button primary" type="submit">Salvar informações de reserva</button>
+        <a class="button" href="${path}">Voltar</a></div>
+      <p class="muted">${business.status === "Aprovado" ? "O catálogo exibe os dados salvos." :
+        "O catálogo exibe os dados salvos após a aprovação do estabelecimento."}</p>
+    </form>`, `<a class="back-link" href="${path}">Voltar ao estabelecimento</a>`);
+}
+
+export function businessPage({ business: b, products, activity, subscription, bookings: totals, highlights }, session, origin, action, { created, edited, restored, highlightSaved, lodgingSaved } = {}) {
   const data = b.data;
   const logo = mediaPath(data.logo, origin);
   const photos = [...new Set([data.photo, ...one(data.gallery)]
@@ -444,10 +518,12 @@ export function businessPage({ business: b, products, activity, subscription, bo
   if (edited && !b.deleted_at) notice = "Alterações salvas.";
   if (restored && pending) notice = "Estabelecimento restaurado para análise.";
   if (highlightSaved && !b.deleted_at) notice = "Destaques atualizados no app.";
+  if (lodgingSaved && !b.deleted_at) notice = "Informações públicas de reserva salvas.";
   const hours = one(data.hours).filter((hour) => hour?.day);
   const rooms = one(data.rooms).filter((room) => room?.name);
   const address = [data.address, data.number, data.district].filter(Boolean).join(", ");
   const category = [data.segment, data.serviceType || data.lodgingType || data.subcategory].filter(Boolean).join(" · ");
+  const lodgingInfo = lodgingInfoFor(b);
   return layout(data.name || "Cadastro sem nome", "businesses", session, `
     <div class="detail-top">${businessBadge(b)}<span class="muted">${display(data.city)} · ${display(data.region)}</span>
       ${b.deleted_at ? `<span class="muted">Excluído em ${e(timestamp.format(new Date(b.deleted_at)))}</span>` : ""}</div>
@@ -476,6 +552,15 @@ export function businessPage({ business: b, products, activity, subscription, bo
           ${rooms.length ? `<details class="disclosure"><summary>Acomodações</summary>
             <ul class="plain-list">${rooms.map((room) => `<li><strong>${e(room.name)}</strong> · ${formatMoney(room.price)} · ${e(room.guests)} hóspedes</li>`).join("")}</ul></details>` : ""}
         </section>
+        ${data.segment === "Hospedagem" ? `<section class="card padded">
+          <h2>Estadia e reservas no app</h2>
+          ${lodgingInfo ? details([
+            ["Check-in", lodgingInfo.checkIn], ["Check-out", lodgingInfo.checkOut],
+            ["Acomodações", lodgingInfo.roomSummary],
+          ]) : '<p class="muted">Adicione horários, acomodações e canais de reserva.</p>'}
+          ${b.owner_id && !b.owner_deleted_at && !b.deleted_at ?
+            `<a class="button" href="${stores}/${b.id}/reservas">Editar informações de reserva</a>` : ""}
+        </section>` : ""}
         ${b.owner_id ? `<section class="card padded">
           <div class="section-head inner"><h2>Anunciante</h2><a class="text-link" href="${advertisers}/${b.owner_id}">Ver anunciante</a></div>
           ${details([["Nome", b.owner_name], ["E-mail", b.owner_email], ["Telefone", b.owner_phone]], "contact-fields")}
@@ -580,9 +665,15 @@ export function advertiserPage(account, history, session, query) {
           ${details([["E-mail", account.email], ["Telefone", account.phone], ["Estabelecimentos vinculados", numbers.format(account.businesses)]])}
           <div class="actions">
             <a class="button" href="${href(stores, { owner: account.id })}">Ver anúncios</a>
+            <a class="button" href="${href(panel + "/assinaturas", { account: account.id })}">Ver assinaturas</a>
             ${account.deleted_at ? "" : `<a class="button" href="${href(newStore, { owner: account.id })}">Cadastrar estabelecimento</a>`}
           </div>
         </section>
+        ${account.checkout_status ? `<section class="card padded">
+          <h2>Assinatura antes do cadastro</h2>
+          ${details([["Plano", account.checkout_plan], ["Valor", formatMoney(account.checkout_amount)],
+            ["Status do pagamento", account.checkout_status]])}
+        </section>` : ""}
         <section class="card"><header class="section-head"><h2>Histórico do anunciante</h2></header>
           ${history.length ? `<ol class="event-list">${history.map((event) => `<li>
             <span class="event-mark" aria-hidden="true"></span>
@@ -686,17 +777,21 @@ export function subscriptionList(result, session) {
   const path = panel + "/assinaturas";
   const current = result.filters;
   return layout("Assinaturas", "subscriptions", session, `
-    ${current.business ? `<p class="scope"><span>Assinatura do estabelecimento selecionado</span>
-      <a href="${href(path, { ...current, business: "" })}">Ver todas</a></p>` : ""}
+    ${current.business || current.account ? `<p class="scope">
+      <span>${current.business ? "Assinatura do estabelecimento selecionado" : "Assinaturas da conta selecionada"}</span>
+      <a href="${href(path, { ...current, business: "", account: "" })}">Ver todas</a></p>` : ""}
     <section class="card">
-    ${filters(path, current, "Estabelecimento, plano ou status",
-      select("status", "Status", current.status, result.statuses, "Todos os status"), { business: current.business })}
-    ${table(["Estabelecimento", "Plano", "Valor", "Vencimento", "Status"], result.records.map((s) =>
-      `<tr><td><a class="entity-name" href="${stores}/${s.id}">${display(s.name)}</a>
+    ${filters(path, current, "Anunciante, e-mail, estabelecimento ou plano",
+      select("status", "Status", current.status, result.statuses, "Todos os status"),
+      { business: current.business, account: current.account })}
+    ${table(["Anunciante", "Estabelecimento", "Plano", "Valor", "Vencimento", "Status"], result.records.map((s) =>
+      `<tr><td>${s.account_id ? `<a class="entity-name" href="${advertisers}/${s.account_id}">${display(s.advertiser)}</a>
+        <div class="muted">${display(s.email)}</div>` : display(s.advertiser)}</td>
+        <td>${s.business_id ? `<a class="entity-name" href="${stores}/${s.business_id}">${display(s.name)}</a>` : "Aguardando cadastro"}
         ${s.deleted_at ? '<div>' + badge("Na lixeira") + '</div>' : ""}</td>
         <td>${display(s.plan)}</td><td>${formatMoney(s.amount)}</td>
         <td>${shortDate(s.due_date)}</td><td>${badge(s.status)}</td></tr>`),
-      "Nenhum estabelecimento encontrado.", "Assinaturas")}
+      "Nenhuma assinatura encontrada.", "Assinaturas")}
     ${pagination(result, path)}
   </section>`);
 }

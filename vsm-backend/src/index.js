@@ -1,5 +1,5 @@
 import { createApp } from "./app.js";
-import { createPool } from "./db.js";
+import { createPool, migrateAsaasSubscriptions } from "./db.js";
 
 const url = new URL(process.env.PUBLIC_URL || "http://localhost:3000");
 if (process.env.NODE_ENV === "production" && url.protocol !== "https:") {
@@ -9,6 +9,7 @@ const db = createPool();
 db.on("error", () =>
   console.error("Conexão ociosa com PostgreSQL interrompida."),
 );
+await migrateAsaasSubscriptions(db);
 const app = await createApp({
   db,
   origin: url.origin,
@@ -19,6 +20,13 @@ const app = await createApp({
     .filter(Boolean),
   trustProxy: process.env.TRUST_PROXY === "1" ? 1 : false,
   logger: true,
+  asaas: {
+    apiKey: process.env.ASAAS_PRODUCTION_API_KEY,
+    webhookToken: process.env.ASAAS_WEBHOOK_TOKEN,
+    enabled: process.env.VSM_ASAAS_CHECKOUT_ENABLED === "1",
+    requireRegistrationPayment: process.env.NODE_ENV === "production",
+    priceTier: process.env.VSM_ASAAS_PRICE_TIER || "launch",
+  },
   admin: {
     email: process.env.ADMIN_EMAIL?.trim().toLowerCase(),
     passwordHash: process.env.ADMIN_PASSWORD_HASH?.trim(),

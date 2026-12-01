@@ -57,6 +57,17 @@ export interface Room {
 }
 export type HighlightPlacement = "home" | "explore";
 
+export interface LodgingBookingInfo {
+  checkIn: string;
+  checkOut: string;
+  roomSummary: string;
+  amenities: string[];
+  notes: string;
+  details: { label: string; value: string }[];
+  links: { label: string; url: string }[];
+  sources: string[];
+}
+
 export interface Business {
   draftPlan?: AdvertiserPlanSelection;
   id: string;
@@ -74,6 +85,7 @@ export interface Business {
   number: string;
   phone: string;
   publicInfo?: { cnpj?: string; email?: string };
+  lodgingBookingInfo?: LodgingBookingInfo;
   instagram: string;
   latitude: number | null;
   longitude: number | null;

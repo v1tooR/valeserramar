@@ -653,11 +653,19 @@ export function ProfileScreen() {
         onPress={() => nav.navigate("Settings")}
       />
       {state.authenticated && (
-        <Row
-          title="Área do anunciante"
-          icon="briefcase"
-          onPress={() => nav.navigate("Dashboard")}
-        />
+        <>
+          <Row
+            title="Área do anunciante"
+            icon="briefcase"
+            onPress={() => nav.navigate("Dashboard")}
+          />
+          <Row
+            title="Assinatura"
+            subtitle="Ver pagamento e situação do plano"
+            icon="credit-card"
+            onPress={() => nav.navigate("Subscription")}
+          />
+        </>
       )}
       <Row
         title="Ajuda e contato"
@@ -700,8 +708,8 @@ export function HelpScreen() {
       </Text>
       <Section title="Divulgue seu negócio" />
       <Text style={s.body}>
-        Crie sua conta de anunciante, preencha os dados do negócio e envie para
-        análise. Acompanhe o status na sua área.
+        Crie sua conta de anunciante e assine um plano de anúncio. Com o pagamento
+        confirmado, preencha os dados do negócio e envie para análise.
       </Text>
       <Section title="Pedidos pelo WhatsApp" />
       <Text style={s.body}>

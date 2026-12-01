@@ -14,15 +14,19 @@ import {
   AdvertiserPlansScreen,
   BusinessPlanReviewScreen,
 } from "../src/screens/AdvertiserPlans";
+import { SubscriptionScreen } from "../src/screens/Advertiser";
 
 const mockNavigate = jest.fn();
 const mockReset = jest.fn();
 const mockSaveDraft = jest.fn<(business: Business) => void>();
+const mockReadBilling = jest.fn<() => Promise<unknown>>();
+const mockRefreshBilling = jest.fn<() => Promise<void>>();
 let mockAuthenticated = false;
 jest.mock("../src/navigation", () => ({
   useNav: () => ({
     navigate: mockNavigate,
     reset: mockReset,
+    isFocused: () => true,
     getState: () => ({
       routes: [
         { name: "Dashboard" },
@@ -37,10 +41,17 @@ jest.mock("../src/store", () => ({
     state: {
       authenticated: mockAuthenticated,
       profile: mockAuthenticated ? { phone: "12999999999" } : null,
+      businesses: [],
     },
     saveDraft: mockSaveDraft,
   }),
   uid: () => "plano-teste",
+}));
+jest.mock("../src/api/repository", () => ({
+  repository: {
+    advertiserBilling: () => mockReadBilling(),
+    refreshAdvertiserBilling: () => mockRefreshBilling(),
+  },
 }));
 jest.mock("../src/components/ui", () => ({
   Page: ({
@@ -55,6 +66,9 @@ jest.mock("../src/components/ui", () => ({
   Toggle: () => null,
   Chip: () => null,
   Icon: () => null,
+  Row: () => null,
+  Badge: () => null,
+  Section: () => null,
 }));
 
 const cases: [AdvertiserPlanId, AdvertiserHighlightId[], number][] = [
@@ -79,6 +93,48 @@ it("soma o primeiro período quando a seleção mistura destaques semanais e men
     { id: "category", cents: 4000, interval: "mês" },
   ]);
   expect(mixed.totalCents).toBe(76000);
+});
+
+it("só abre o cadastro quando a confirmação chega na assinatura da conta", async () => {
+  jest.clearAllMocks();
+  mockAuthenticated = true;
+  const pending = {
+    canCheckout: false,
+    canCancel: true,
+    canRegister: false,
+    checkoutUrl: null,
+    plans: [],
+    subscription: { planId: "annual", plan: "Anual", status: "Aguardando pagamento", amount: 700, dueDate: null },
+  };
+  mockReadBilling.mockResolvedValueOnce(pending).mockResolvedValueOnce({
+    ...pending,
+    canRegister: true,
+    subscription: { ...pending.subscription, status: "Ativa", dueDate: "2027-12-01" },
+  });
+  mockRefreshBilling.mockResolvedValue(undefined);
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(React.createElement(SubscriptionScreen, {
+      route: { name: "Subscription", key: "checkout", params: { accountSubscription: true } },
+    } as ScreenProps));
+  });
+  const button = (title: string) => tree.root.findAllByType(Button).find(({ props }) => props.title === title);
+  try {
+    expect(button("Cadastrar estabelecimento")).toBeUndefined();
+    expect(mockSaveDraft).not.toHaveBeenCalled();
+    await act(async () => { button("Atualizar assinatura")!.props.onPress(); });
+    expect(mockRefreshBilling).toHaveBeenCalledTimes(1);
+    await act(async () => button("Cadastrar estabelecimento")!.props.onPress());
+    expect(mockSaveDraft).toHaveBeenCalledWith(expect.objectContaining({
+      draftPlan: { planId: "annual", highlights: [] },
+      phone: "12999999999",
+    }));
+    expect(mockReset).toHaveBeenCalledWith(expect.objectContaining({
+      routes: expect.arrayContaining([expect.objectContaining({ name: "BusinessWizard" })]),
+    }));
+  } finally {
+    await act(async () => tree.unmount());
+  }
 });
 
 it.each(cases)(
@@ -154,22 +210,11 @@ it.each([false, true])("abre plano e destaques e encaminha ao assinar (autentica
       expect(mockReset).not.toHaveBeenCalled();
       return;
     }
-    expect(mockSaveDraft).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "draft-plano-teste",
-        draftPlan: selection,
-      }),
-    );
-    expect(mockReset).toHaveBeenCalledWith({
-      index: 1,
-      routes: [
-        { name: "Dashboard" },
-        {
-          key: "BusinessWizard-draft-plano-teste",
-          name: "BusinessWizard",
-          params: { businessId: "draft-plano-teste", step: 0 },
-        },
-      ],
+    expect(mockSaveDraft).not.toHaveBeenCalled();
+    expect(mockReset).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenLastCalledWith("Subscription", {
+      accountSubscription: true,
+      advertiserPlanSelection: selection,
     });
   } finally {
     await act(async () => {

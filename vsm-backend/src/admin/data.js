@@ -1,5 +1,6 @@
 import { uuid } from "../catalog.js";
 import { row, rows, transaction } from "../db.js";
+import { recordBusinessActivity } from "../moderation.js";
 import { fail } from "../security.js";
 import { businessSchema, reservationSchema } from "../schemas.js";
 import { categories } from "./registration.js";
@@ -108,7 +109,7 @@ export async function businessDetails(db, id) {
       data->>'price' AS price, data->>'available'='true' AS available
       FROM vsm.products WHERE business_id=$1 ORDER BY name,id`, [id]),
     rows(db, `${activityQuery} WHERE r.business_id=$1 ORDER BY r.id DESC LIMIT 12`, [id]),
-    row(db, "SELECT status,plan,amount,due_date::text AS due_date FROM vsm.subscriptions WHERE business_id=$1", [id]),
+    row(db, "SELECT status,plan,amount,due_date::text AS due_date FROM vsm.display_subscriptions WHERE business_id=$1", [id]),
     row(db, `SELECT count(*)::int AS total,
       count(*) FILTER(WHERE data->>'status'='Pendente')::int AS pending
       FROM vsm.bookings WHERE business_id=$1`, [id]),
@@ -118,6 +119,23 @@ export async function businessDetails(db, id) {
         AND (home_highlight IS NOT NULL OR explore_highlight IS NOT NULL)`, [business.data.city]),
   ]);
   return { business, products, activity, subscription, bookings, highlights };
+}
+
+export async function saveLodgingInfo(db, { id, version, info, reviewer }) {
+  return transaction(db, async (client) => {
+    const business = await row(client, `UPDATE vsm.businesses b
+      SET data=b.data || jsonb_build_object('lodgingBookingInfo', $3::jsonb)
+      FROM vsm.accounts a
+      WHERE b.id=$1 AND b.xmin::text=$2 AND b.data->>'segment'='Hospedagem'
+        AND b.owner_id=a.id AND a.deleted_at IS NULL AND b.deleted_at IS NULL
+      RETURNING b.status`, [id, version, JSON.stringify(info)]);
+    if (!business)
+      fail(409, "O cadastro mudou. Abra novamente as informações de reserva antes de salvar.");
+    await recordBusinessActivity(client, {
+      id, reviewer, previousStatus: business.status, status: business.status,
+      reason: "Informações públicas de reserva editadas pelo painel.",
+    });
+  });
 }
 
 export async function setBusinessHighlight(db, id, placement, enabled) {
@@ -170,8 +188,10 @@ export async function accounts(db, params, deleted = false) {
 }
 
 export async function advertiserRecord(db, id) {
-  const account = await row(db, `SELECT ${accountSummary}, a.xmin::text AS version
-    FROM vsm.accounts a WHERE a.id=$1`, [id]);
+  const account = await row(db, `SELECT ${accountSummary}, a.xmin::text AS version,
+    s.status AS checkout_status, s.plan AS checkout_plan, s.amount AS checkout_amount
+    FROM vsm.accounts a LEFT JOIN vsm.asaas_account_contracts s ON s.account_id=a.id
+    WHERE a.id=$1`, [id]);
   if (!account) fail(404, "Anunciante não encontrado.");
   return account;
 }
@@ -208,21 +228,33 @@ export async function bookingDetails(db, id) {
 export async function subscriptions(db, params) {
   const q = filterText(params.q);
   const business = filterId(params.business);
-  const statuses = (await rows(db, "SELECT DISTINCT status FROM vsm.subscriptions ORDER BY status"))
+  const account = filterId(params.account);
+  const statuses = (await rows(db, `
+    SELECT status FROM vsm.display_subscriptions
+    UNION SELECT status FROM vsm.asaas_account_contracts ORDER BY status
+  `))
     .map(({ status }) => status);
   if (!statuses.includes("Não contratada")) statuses.push("Não contratada");
   const status = statuses.includes(params.status) ? params.status : "";
   const result = await paginate(
     db,
-    `SELECT b.id,b.data->>'name' AS name,b.deleted_at,s.plan,s.amount,s.due_date::text AS due_date,
-        coalesce(s.status,'Não contratada') AS status
-     FROM vsm.businesses b LEFT JOIN vsm.subscriptions s ON s.business_id=b.id
-     WHERE ($1='' OR strpos(lower(concat_ws(' ',b.data->>'name',s.plan,coalesce(s.status,'Não contratada'))),lower($1))>0)
-       AND (NULLIF($2,'') IS NULL OR b.id=NULLIF($2,'')::uuid)
-       AND ($3='' OR coalesce(s.status,'Não contratada')=$3)`,
-    [q, business, status], "name,id", params.page,
+    `SELECT s.* FROM (
+       SELECT b.id AS business_id,b.owner_id AS account_id,b.data->>'name' AS name,b.deleted_at,
+         a.name AS advertiser,a.email,s.plan,s.amount,s.due_date::text AS due_date,
+         coalesce(s.status,'Não contratada') AS status
+       FROM vsm.businesses b LEFT JOIN vsm.display_subscriptions s ON s.business_id=b.id
+       LEFT JOIN vsm.accounts a ON a.id=b.owner_id
+       UNION ALL
+       SELECT NULL,a.id,NULL,a.deleted_at,a.name,a.email,s.plan,s.amount,s.paid_until::text,s.status
+       FROM vsm.asaas_account_contracts s JOIN vsm.accounts a ON a.id=s.account_id
+     ) s
+     WHERE ($1='' OR strpos(lower(concat_ws(' ',s.name,s.advertiser,s.email,s.plan,s.status)),lower($1))>0)
+       AND (NULLIF($2,'') IS NULL OR s.business_id=NULLIF($2,'')::uuid)
+       AND ($3='' OR s.status=$3)
+       AND (NULLIF($4,'') IS NULL OR s.account_id=NULLIF($4,'')::uuid)`,
+    [q, business, status, account], "coalesce(name,advertiser),account_id,business_id", params.page,
   );
-  return { ...result, statuses, filters: { q, business, status } };
+  return { ...result, statuses, filters: { q, business, status, account } };
 }
 
 export async function activities(db, params) {

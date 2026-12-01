@@ -69,3 +69,33 @@ it("solicita um catálogo atualizado ao recarregar os estabelecimentos", async (
     expect.objectContaining({ cache: "no-store" }),
   );
 });
+
+it("recebe informações de reserva do catálogo sem depender do identificador", async () => {
+  const { repository } = require("../src/api/repository") as typeof import("../src/api/repository");
+  const hotel = emptyBusiness("nova-pousada");
+  const lodgingBookingInfo = {
+    checkIn: "15h",
+    checkOut: "",
+    roomSummary: "",
+    amenities: [],
+    notes: "",
+    details: [{ label: "Acessibilidade", value: "Apartamento no térreo" }],
+    links: [{ label: "Reservar", url: "https://example.test/reservas" }],
+    sources: [],
+  };
+  const businesses = [
+    { ...hotel, lodgingBookingInfo },
+    { ...hotel, id: "sem-informacoes" },
+    { ...hotel, id: "link-invalido", lodgingBookingInfo: { ...lodgingBookingInfo, links: [
+      { label: "Reservar", url: "tel:1234" },
+    ] } },
+  ];
+  fetchMock.mockResolvedValue({
+    ok: true, status: 200, json: async () => ({ businesses, products: [] }),
+  } as Response);
+  const catalog = await repository.catalog();
+  expect(catalog.businesses).toHaveLength(3);
+  expect(catalog.businesses[0]?.lodgingBookingInfo).toEqual(lodgingBookingInfo);
+  expect(catalog.businesses[1]?.lodgingBookingInfo).toBeUndefined();
+  expect(catalog.businesses[2]?.lodgingBookingInfo).toBeUndefined();
+});

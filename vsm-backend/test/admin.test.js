@@ -8,8 +8,19 @@ import EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
 import sharp from "sharp";
 import { createApp } from "../src/app.js";
+import { createLodgingResearch } from "../src/admin/lodging-research.js";
 import { migrate } from "../src/db.js";
+import { lodgingInfoFor } from "../src/lodging-info.js";
 import { hash, passwordHash } from "../src/security.js";
+
+test("O cadastro publicado da Flor da Mantiqueira pode substituir os dados anteriores", () => {
+  const id = "248323f8-ef40-4b2e-a49e-8615d39d1914";
+  const data = { segment: "Hospedagem", checkIn: "15:00" };
+  assert.equal(lodgingInfoFor({ id, data }).checkIn, "15:00");
+  assert.equal(lodgingInfoFor({ id, data }).checkOut, "11h às 12h");
+  assert.equal(lodgingInfoFor({ id, data: { ...data, lodgingBookingInfo: null } }), undefined);
+  assert.equal(lodgingInfoFor({ id, data: { ...data, segment: "Serviços" } }), undefined);
+});
 
 test("Painel web: sessão, revisão com histórico, publicação e consultas de suporte", async (t) => {
   const temp = await mkdtemp(join(tmpdir(), "vsm-admin-"));
@@ -40,7 +51,38 @@ test("Painel web: sessão, revisão com histórico, publicação e consultas de 
     const origin = "https://api.example.test";
     const email = "admin@example.test";
     const password = "senha-admin-de-teste";
-    const admin = { email, passwordHash: await passwordHash(password), accountsFile: "" };
+    const lodgingSite = "https://pousada.example.test/estadia";
+    const lodgingSearches = [];
+    const researchLodging = createLodgingResearch({
+      apiKey: "chave-de-teste",
+      request: async (url, { body }) => {
+        lodgingSearches.push({ url, request: JSON.parse(body) });
+        return Response.json({
+          status: "completed",
+          output: [
+            {
+              type: "web_search_call", status: "completed",
+              action: { type: "search", sources: [{ type: "url", url: lodgingSite }] },
+            },
+            {
+              type: "message", content: [{
+                type: "output_text",
+                text: JSON.stringify({
+                  propertySource: lodgingSite,
+                  findings: [
+                    { field: "checkIn", label: "", value: "14h às 21h", source: lodgingSite },
+                    { field: "detail", label: "Pets", value: "Aceitos mediante consulta", source: lodgingSite },
+                    { field: "link", label: "Ver disponibilidade", value: lodgingSite, source: lodgingSite },
+                    { field: "checkOut", label: "", value: "07h", source: "https://outro.example.test" },
+                  ],
+                }),
+              }],
+            },
+          ],
+        });
+      },
+    });
+    const admin = { email, passwordHash: await passwordHash(password), accountsFile: "", researchLodging };
     const options = { db, origin, mediaDir: join(temp, "media") };
     withoutAdmin = await createApp(options);
     assert.equal((await withoutAdmin.inject("/admin")).statusCode, 404);
@@ -693,6 +735,75 @@ test("Painel web: sessão, revisão com histórico, publicação e consultas de 
     await app.close();
     app = await createApp(team);
     assert.equal((await get("/admin", staffCookie)).headers.location, "/admin/entrar");
+    await t.test("Reservas de hospedagem são pesquisadas em rascunho e editadas pelo painel", async () => {
+      const hotelOwner = (await send("POST", "/auth/register", {
+        ...owner, email: "pousada-teste@example.test",
+      })).json();
+      const hotelClient = { authorization: "Bearer " + hotelOwner.token };
+      const hotel = {
+        ...business, name: "Pousada Teste do Painel", segment: "Hospedagem", lodgingType: "Pousadas",
+        phone: "12999999999", acceptsReservations: false,
+      };
+      const created = await send("POST", "/businesses", hotel, hotelClient);
+      assert.equal(created.statusCode, 201, created.body);
+      const hotelId = created.json().id;
+      const hotelPath = "/admin/estabelecimentos/" + hotelId;
+      const formPath = hotelPath + "/reservas";
+      const checkHotel = async () => (await app.inject("/catalog")).json().businesses.find((b) => b.id === hotelId);
+      const formPage = await get(formPath, cookie);
+      assert.equal(formPage.statusCode, 200, formPage.body);
+      assert.match(formPage.body, /Buscar informações na web/);
+      assert.match((await get(hotelPath, cookie)).body, /Editar informações de reserva/);
+      const current = { csrf: extract(formPage.body, "csrf"), version: extract(formPage.body, "version") };
+      assert.equal((await app.inject(formPath)).headers.location, "/admin/entrar");
+      assert.equal((await form(formPath + "/pesquisar", { ...current, csrf: "inválido" }, { cookie })).statusCode, 403);
+      assert.equal(lodgingSearches.length, 0);
+      const suggestion = await form(formPath + "/pesquisar", { ...current, topic: "Política de pets" }, { cookie });
+      assert.equal(suggestion.statusCode, 200, suggestion.body);
+      assert.match(suggestion.body, /Sugestões carregadas/);
+      assert.match(suggestion.body, /Aceitos mediante consulta/);
+      assert.match(suggestion.body, /14h às 21h/);
+      assert.doesNotMatch(suggestion.body, /07h/);
+      assert.ok(suggestion.body.includes(lodgingSite));
+      assert.equal(lodgingSearches.length, 1);
+      assert.equal(lodgingSearches[0].url, "https://api.openai.com/v1/responses");
+      assert.deepEqual(JSON.parse(lodgingSearches[0].request.input), {
+        nome: hotel.name, cidade: hotel.city, endereco: hotel.address, numero: hotel.number, assunto: "Política de pets",
+      });
+      const pending = await send("POST", "/businesses/" + hotelId + "/submit", {}, hotelClient);
+      assert.equal(pending.statusCode, 200, pending.body);
+      const approved = await form(hotelPath + "/revisar", {
+        ...await reviewFields(hotelId, cookie), action: "aprovar",
+      }, { cookie });
+      assert.equal(approved.statusCode, 303, approved.body);
+      assert.equal((await checkHotel()).lodgingBookingInfo, undefined);
+      const fresh = await get(formPath, cookie);
+      const revised = { ...current, version: extract(fresh.body, "version") };
+      const entered = {
+        ...revised, checkIn: "15h às 21h", amenities: "Wi-Fi\nCafé da manhã",
+        "detail-label-0": "Acessibilidade", "detail-value-0": "Quartos no térreo",
+        "link-label-0": "Ver disponibilidade", "link-url-0": lodgingSite, sources: lodgingSite,
+      };
+      assert.equal((await form(formPath, { ...entered, "link-url-0": "javascript:alert(1)" }, { cookie })).statusCode, 422);
+      const saved = await form(formPath, entered, { cookie });
+      assert.equal(saved.statusCode, 303, saved.body);
+      const publicHotel = await checkHotel();
+      assert.equal(publicHotel.acceptsReservations, false);
+      assert.equal(publicHotel.lodgingBookingInfo.checkIn, "15h às 21h");
+      assert.deepEqual(publicHotel.lodgingBookingInfo.details, [{ label: "Acessibilidade", value: "Quartos no térreo" }]);
+      assert.equal((await form(formPath, entered, { cookie })).statusCode, 409);
+      const ownerEdit = await send("PATCH", "/businesses/" + hotelId, {
+        ...hotel, lodgingBookingInfo: { checkIn: "00h" }, description: "Texto atualizado pelo anunciante",
+      }, hotelClient);
+      assert.equal(ownerEdit.statusCode, 200, ownerEdit.body);
+      assert.deepEqual(ownerEdit.json().lodgingBookingInfo, publicHotel.lodgingBookingInfo);
+      const freshAgain = await get(formPath, cookie);
+      const cleared = await form(formPath, { ...current, version: extract(freshAgain.body, "version") }, { cookie });
+      assert.equal(cleared.statusCode, 303, cleared.body);
+      assert.equal((await send("GET", "/me/workspace", undefined, hotelClient)).json()
+        .businesses[0].lodgingBookingInfo, undefined);
+    });
+
     assert.equal((await get("/admin", cookie)).statusCode, 200);
     const logout = await form("/admin/sair", { csrf: fields.csrf }, { cookie });
     assert.equal(logout.statusCode, 303);

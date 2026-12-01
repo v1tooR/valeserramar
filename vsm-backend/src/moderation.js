@@ -1,4 +1,5 @@
 import { row, transaction } from "./db.js";
+import { requireNoAsaasContracts } from "./asaas-subscriptions.js";
 import { fail } from "./security.js";
 
 export const reviewStates = Object.freeze({
@@ -64,6 +65,7 @@ export async function setBusinessInTrash(db, { id, version, removing, reviewer }
       return null;
     if (!removing && !current.owner_id)
       fail(409, "O anunciante foi excluído definitivamente. Este estabelecimento está arquivado para consulta.");
+    if (removing) await requireNoAsaasContracts(client, [id]);
 
     const status = removing ? "Desativado" : "Em análise";
     const updated = await row(client, `UPDATE vsm.businesses

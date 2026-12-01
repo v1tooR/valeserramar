@@ -24,10 +24,7 @@ import {
   Toggle,
 } from "../components/ui";
 import { pickPhoto } from "../services/photos";
-import {
-  AdvertiserPlanTotals,
-  startBusinessRegistration,
-} from "./AdvertiserPlans";
+import { AdvertiserPlanTotals } from "./AdvertiserPlans";
 export function AdvertiseScreen() {
   const nav = useNav();
   const { state } = useStore();
@@ -76,7 +73,7 @@ export function AdvertiseScreen() {
         onPress={showPlans}
       />
       <Notice>
-        Escolha um plano de lançamento antes de preencher o cadastro do seu estabelecimento.
+        A confirmação do pagamento do plano libera o cadastro do seu estabelecimento.
       </Notice>
       <Button
         secondary
@@ -87,7 +84,7 @@ export function AdvertiseScreen() {
   );
 }
 export function AuthScreen({ route }: { route?: ScreenProps["route"] }) {
-  const { authenticate, state, saveDraft } = useStore(),
+  const { authenticate, state } = useStore(),
     nav = useNav();
   const selection = route?.params?.advertiserPlanSelection;
   const fromSettings = route?.params?.authFromSettings === true;
@@ -113,19 +110,17 @@ export function AuthScreen({ route }: { route?: ScreenProps["route"] }) {
       return setError("Use uma senha com pelo menos 8 caracteres.");
     if (create && (!name.trim() || !validPhone(phone)))
       return setError("Preencha nome e telefone com DDD.");
-    const profile = await authenticate(create ? "register" : "login", {
+    await authenticate(create ? "register" : "login", {
       email: email.trim().toLowerCase(),
       password,
       ...(create ? { name: name.trim(), phone } : {}),
     });
     if (!nav.isFocused()) return;
     if (selection) {
-      startBusinessRegistration(
-        nav,
-        { state, saveDraft },
-        selection,
-        profile.phone,
-      );
+      nav.replace("Subscription", {
+        accountSubscription: true,
+        advertiserPlanSelection: selection,
+      });
     } else if (fromSettings) {
       nav.popTo("Settings");
     } else if (fromProfile) {

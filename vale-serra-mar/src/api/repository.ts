@@ -18,6 +18,31 @@ import {
   workspaceSchema,
 } from "./schemas";
 import { z } from "zod";
+const asaasCheckoutUrl = z.string().regex(/^https:\/\/asaas\.com\/checkoutSession\/show\?id=[\w-]{1,100}$/);
+const advertiserBillingPlan = z.object({
+  id: z.enum(["monthly", "annual"]),
+  label: z.string(),
+  amountCents: z.number().int().positive(),
+});
+export type AdvertiserBillingPlan = z.infer<typeof advertiserBillingPlan>;
+const subscription = z.object({
+  status: z.string(),
+  plan: z.string().nullable(),
+  amount: z.number().nullable(),
+  dueDate: z.string().nullable(),
+});
+const advertiserBilling = z.object({
+  canCheckout: z.boolean(),
+  canCancel: z.boolean(),
+  canRegister: z.boolean().default(false),
+  checkoutUrl: asaasCheckoutUrl.nullable(),
+  plans: z.array(advertiserBillingPlan),
+  subscription: subscription.extend({ planId: z.enum(["monthly", "annual"]).nullable() }).optional(),
+});
+const billingPath = (id?: string) => id
+  ? "/businesses/" + encodeURIComponent(id) + "/asaas-subscription"
+  : "/me/asaas-subscription";
+
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   if (!result.success)
@@ -82,7 +107,9 @@ export async function uploadPhoto(photo: Photo): Promise<string> {
   return result.url;
 }
 async function businessBody(b: Business) {
-  const { owner, status, correction, id, highlights, draftPlan, publicInfo, ...fields } = b;
+  const {
+    owner, status, correction, id, highlights, draftPlan, publicInfo, lodgingBookingInfo, ...fields
+  } = b;
   return {
     ...fields,
     subcategory: b.subcategory ?? null,
@@ -197,11 +224,15 @@ export const repository = {
   subscription: (id: string) =>
     get(
       `/businesses/${encodeURIComponent(id)}/subscription`,
-      z.object({
-        status: z.string(),
-        plan: z.string().nullable(),
-        amount: z.number().nullable(),
-        dueDate: z.string().nullable(),
-      }),
+      subscription,
     ),
+  advertiserBilling: (id?: string) => get(billingPath(id), advertiserBilling),
+  startAdvertiserCheckout: (id: string | undefined, plan: AdvertiserBillingPlan) =>
+    send(billingPath(id) + "/checkout", "POST",
+      { planId: plan.id, amountCents: plan.amountCents },
+      z.object({ url: asaasCheckoutUrl })),
+  cancelAdvertiserBilling: (id?: string) =>
+    request<void>(billingPath(id) + "/cancel", { method: "POST" }),
+  refreshAdvertiserBilling: (id?: string) =>
+    request<void>(billingPath(id) + "/refresh", { method: "POST" }),
 };

@@ -20,6 +20,17 @@ const room = z.object({
   guests: z.number().int().positive(),
   photo,
 });
+const lodgingUrl = z.url({ protocol: /^https$/ });
+const lodgingBookingInfoSchema = z.object({
+  checkIn: z.string(),
+  checkOut: z.string(),
+  roomSummary: z.string(),
+  amenities: z.array(z.string()),
+  notes: z.string(),
+  details: z.array(z.object({ label: z.string(), value: z.string() })),
+  links: z.array(z.object({ label: z.string(), url: lodgingUrl })),
+  sources: z.array(lodgingUrl),
+});
 export const businessSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -48,6 +59,7 @@ export const businessSchema = z.object({
     cnpj: z.string().regex(/^[A-Z0-9]{12}\d{2}$/).optional().catch(undefined),
     email: z.email().optional().catch(undefined),
   }).optional().catch(undefined),
+  lodgingBookingInfo: lodgingBookingInfoSchema.optional().catch(undefined),
   instagram: z.string(),
   latitude: z.number().min(-90).max(90).nullable(),
   longitude: z.number().min(-180).max(180).nullable(),

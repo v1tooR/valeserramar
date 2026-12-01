@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
 import React from "react";
-import { TextInput } from "react-native";
+import { Linking, Text, TextInput } from "react-native";
 import { FontAwesome } from "@expo/vector-icons";
 import { advertisingAgency } from "../src/domain/categories";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -463,6 +463,69 @@ it("troca a foto principal da pousada e usa o mesmo índice no visualizador", as
   expect(mockNavigate).toHaveBeenCalledWith(
     "Gallery",
     expect.objectContaining({ photoIndex: 1 }),
+  );
+});
+
+it("usa os dados e canais de reserva do catálogo em qualquer hospedagem", async () => {
+  const url = "https://reservas.example.test/hospedagem";
+  const pousada: Business = {
+    ...emptyBusiness("nova-hospedagem"),
+    name: "Pousada cadastrada pelo painel",
+    status: "Aprovado",
+    segment: "Hospedagem",
+    city: "Campos do Jordão",
+    address: "Av. Irineu Gonçalves da Silva",
+    number: "455",
+    phone: "(12) 99800-7340",
+    checkIn: "",
+    checkOut: "",
+    lodgingBookingInfo: {
+      checkIn: "14h às 22h",
+      checkOut: "11h às 12h",
+      roomSummary: "Quartos duplos, triplos e quádruplos",
+      amenities: ["Café da manhã"],
+      notes: "",
+      details: [{ label: "Pets", value: "Aceitos mediante consulta" }],
+      links: [{ label: "Ver disponibilidade", url }],
+      sources: [],
+    },
+  };
+  const outraPousada = { ...pousada, id: "outra-pousada", lodgingBookingInfo: undefined };
+  mockState.businesses = [pousada, outraPousada];
+  const props = {
+    route: { name: "Business", params: { businessId: pousada.id } },
+  } as ScreenProps;
+  const root = await render(React.createElement(BusinessScreen, props));
+  const texts = root.findAllByType(Text).map(({ props }) => props.children);
+  expect(texts).toEqual(expect.arrayContaining([
+    "14h às 22h",
+    "11h às 12h",
+    "Quartos duplos, triplos e quádruplos",
+    "Aceitos mediante consulta",
+  ]));
+  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  try {
+    const booking = root.findAllByType(Button).find(
+      ({ props }) => props.title === "Ver disponibilidade",
+    )!;
+    const whatsapp = root.findAllByType(Button).find(
+      ({ props }) => props.title === "Consultar reserva pelo WhatsApp",
+    )!;
+    await act(async () => booking.props.onPress());
+    await act(async () => whatsapp.props.onPress());
+    expect(openURL).toHaveBeenNthCalledWith(1, url);
+    const whatsappUrl = new URL(openURL.mock.calls[1]![0]);
+    expect(whatsappUrl.origin + whatsappUrl.pathname).toBe("https://wa.me/5512998007340");
+    expect(whatsappUrl.searchParams.get("text")).toContain("disponibilidade e valores");
+  } finally {
+    openURL.mockRestore();
+  }
+  const otherProps = {
+    route: { name: "Business", params: { businessId: outraPousada.id } },
+  } as ScreenProps;
+  await act(async () => tree!.update(React.createElement(BusinessScreen, otherProps)));
+  expect(root.findAllByType(Section).map(({ props }) => props.title)).not.toContain(
+    "Estadia e reservas",
   );
 });
 

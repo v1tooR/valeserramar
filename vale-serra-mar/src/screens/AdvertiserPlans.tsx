@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Button, Chip, Icon, Notice, Page, Toggle } from "../components/ui";
+import { Button, Chip, Icon, Notice, Page, Row, Toggle } from "../components/ui";
 import {
   advertiserHighlights,
   advertiserPlans,
@@ -20,6 +20,7 @@ const price = (cents: number, interval: string) =>
 
 export function AdvertiserPlansScreen() {
   const nav = useNav();
+  const { state } = useStore();
   return (
     <Page title="Planos de anúncio">
       <View style={styles.hero}>
@@ -31,7 +32,7 @@ export function AdvertiserPlansScreen() {
           Anuncie seu negócio no guia
         </Text>
         <Text style={styles.heroCopy}>
-          Escolha um plano para cadastrar seu estabelecimento.
+          Escolha um plano e confirme o pagamento para cadastrar seu estabelecimento.
         </Text>
       </View>
       {Object.values(advertiserPlans).map((plan) => (
@@ -70,6 +71,10 @@ export function AdvertiserPlansScreen() {
           />
         </View>
       ))}
+      {state.authenticated && (
+        <Row title="Acompanhar assinatura" icon="credit-card"
+          onPress={() => nav.navigate("Subscription", { accountSubscription: true })} />
+      )}
     </Page>
   );
 }
@@ -138,12 +143,15 @@ export function startBusinessRegistration(
   selection: AdvertiserPlanSelection,
   phone = state.profile?.phone || "",
 ) {
-  const draft = emptyBusiness(`draft-${uid()}`);
+  const existing = state.businesses.find((b) =>
+    b.owner && b.id.startsWith("draft-") && b.draftPlan?.planId === selection.planId
+  );
+  const draft = existing ?? emptyBusiness(`draft-${uid()}`);
   const business = {
     ...draft,
-    phone,
-    region: state.region || draft.region,
-    city: state.city || draft.city,
+    phone: existing ? draft.phone : phone,
+    region: existing ? draft.region : state.region || draft.region,
+    city: existing ? draft.city : state.city || draft.city,
     draftPlan: selection,
   };
   saveDraft(business);
@@ -205,7 +213,7 @@ export function BusinessPlanReviewScreen({ route }: ScreenProps) {
       nav.navigate("Auth", { advertiserPlanSelection: selection });
       return;
     }
-    startBusinessRegistration(nav, store, selection);
+    nav.navigate("Subscription", { accountSubscription: true, advertiserPlanSelection: selection });
   }
 
   return (
@@ -281,8 +289,8 @@ export function BusinessPlanReviewScreen({ route }: ScreenProps) {
       </View>
       <AdvertiserPlanTotals selection={selection} />
       <Notice tone="blue">
-        Pagamentos em breve. Nesta versão, você pode seguir com o cadastro sem
-        cobrança.
+        O pagamento no Asaas inclui o plano. O cadastro é liberado após a confirmação.
+        Os destaques são tratados separadamente pelo painel.
       </Notice>
     </Page>
   );

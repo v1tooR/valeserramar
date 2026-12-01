@@ -45,11 +45,25 @@ export async function migrate(db) {
       "007_advertiser_permanent_deletion.sql",
       "008_product_offers.sql",
       "009_highlights_by_city.sql",
+      "010_asaas_subscriptions.sql",
+      "011_asaas_account_checkout.sql",
     ]) {
       await client.query(
         await readFile(new URL("../sql/" + migration, import.meta.url), "utf8"),
       );
     }
+  });
+}
+
+export async function migrateAsaasSubscriptions(db) {
+  await transaction(db, async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock(55738401)");
+    const schema = await row(client, `SELECT to_regclass('vsm.display_subscriptions') AS business_view,
+      to_regclass('vsm.asaas_account_contracts') AS account_view`);
+    if (!schema.business_view)
+      await client.query(await readFile(new URL("../sql/010_asaas_subscriptions.sql", import.meta.url), "utf8"));
+    if (!schema.account_view)
+      await client.query(await readFile(new URL("../sql/011_asaas_account_checkout.sql", import.meta.url), "utf8"));
   });
 }
 

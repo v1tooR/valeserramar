@@ -59,6 +59,7 @@ export type Params =
       preview?: boolean;
       advertiserPlanId?: AdvertiserPlanId;
       advertiserPlanSelection?: AdvertiserPlanSelection;
+      accountSubscription?: boolean;
       signupFromProfile?: boolean;
       authFromSettings?: boolean;
     }

@@ -7,6 +7,7 @@ import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
 import { deleteOwnAccount } from "./account-deletion.js";
+import { registerAsaasSubscriptions } from "./asaas-subscriptions.js";
 import { maxImageBytes, saveWebp } from "./media.js";
 import { adminRoutes } from "./admin/routes.js";
 import { row, transaction } from "./db.js";
@@ -35,6 +36,7 @@ export async function createApp({
   logger = false,
   trustProxy = false,
   admin,
+  asaas,
 }) {
   const app = Fastify({
     logger,
@@ -186,8 +188,11 @@ export async function createApp({
       .header("Cache-Control", "public, max-age=86400")
       .send(createReadStream(join(mediaDir, media.id + ".webp")));
   });
-  catalogRoutes(app, db, origin);
+  catalogRoutes(app, db, origin, {
+    requireRegistrationPayment: Boolean(asaas?.enabled || asaas?.requireRegistrationPayment),
+  });
   bookingRoutes(app, db);
+  await registerAsaasSubscriptions(app, { db, origin, config: asaas });
   if (admin?.email || admin?.passwordHash)
     await app.register(adminRoutes, { prefix: "/admin", logLevel: "warn", db, origin, mediaDir, admin });
   return app;

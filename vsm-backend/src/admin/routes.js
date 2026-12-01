@@ -4,11 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireId, uuid } from "../catalog.js";
 import { row } from "../db.js";
+import { hasLodgingInfo, lodgingInfoFor, lodgingInfoFromForm, lodgingInfoSchema } from "../lodging-info.js";
 import { reviewBusiness, reviewStates, setBusinessInTrash } from "../moderation.js";
 import { profileInput } from "../schemas.js";
 import { checkPassword, fail, hash } from "../security.js";
 import { deleteAdvertiserPermanently, editAdvertiser, setAdvertiserInTrash } from "./advertisers.js";
 import * as data from "./data.js";
+import { applyLodgingFindings, createLodgingResearch } from "./lodging-research.js";
 import { createBusiness, editBusiness, registrationPhotos, weekdays } from "./registration.js";
 import * as view from "./views.js";
 
@@ -67,6 +69,10 @@ export async function adminRoutes(app, { db, origin, mediaDir, admin }) {
     }
   }
   const emailByTag = new Map(Array.from(accounts.values(), (account) => [accountTag(account), account.email]));
+  const researchLodging = admin.researchLodging ?? createLodgingResearch({
+    apiKey: process.env.VSM_LODGING_SEARCH_API_KEY?.trim(),
+    model: process.env.VSM_LODGING_SEARCH_MODEL?.trim() || undefined,
+  });
 
   function cookie(value, maxAge = lifetime) {
     return `${name}=${value}; Path=/admin; Max-Age=${maxAge}; HttpOnly; SameSite=Strict` +
@@ -223,6 +229,73 @@ export async function adminRoutes(app, { db, origin, mediaDir, admin }) {
       submitBusinessForm(request, reply));
     panel.post("/estabelecimentos/:id/editar", businessForm, (request, reply) =>
       submitBusinessForm(request, reply, requireId(request.params.id)));
+    async function lodgingRecord(request) {
+      const business = await editableRecord(requireId(request.params.id));
+      if (business.data.segment !== "Hospedagem")
+        fail(404, "Estas informações são para estabelecimentos de hospedagem.");
+      if (business.owner_deleted_at)
+        fail(409, "Restaure o anunciante para editar as informações de reserva.");
+      return business;
+    }
+    const lodgingPage = (request, reply, business, info, options) =>
+      html(reply, view.lodgingInfoPage(business, request.adminSession, info, {
+        searchEnabled: Boolean(researchLodging), ...options,
+      }));
+    const lodgingInfoPath = "/estabelecimentos/:id/reservas";
+    panel.get(lodgingInfoPath, async (request, reply) => {
+      const business = await lodgingRecord(request);
+      return lodgingPage(request, reply, business, lodgingInfoFor(business));
+    });
+    panel.post(lodgingInfoPath, { bodyLimit: formLimit }, async (request, reply) => {
+      const business = await lodgingRecord(request);
+      if (request.body?.version !== business.version)
+        fail(409, "O cadastro mudou. Abra novamente as informações de reserva antes de salvar.");
+      const info = lodgingInfoFromForm(request.body);
+      const parsed = lodgingInfoSchema.safeParse(info);
+      if (!parsed.success)
+        return lodgingPage(request, reply.code(422), business, info, {
+          error: "Complete os pares de campos e confira os limites e os endereços HTTPS.",
+        });
+      await data.saveLodgingInfo(db, {
+        id: business.id, version: business.version,
+        info: hasLodgingInfo(parsed.data) ? parsed.data : null,
+        reviewer: request.adminSession.email,
+      });
+      return reply.redirect(`/admin/estabelecimentos/${business.id}?reservas=1`, 303);
+    });
+    panel.post(lodgingInfoPath + "/pesquisar", {
+      bodyLimit: formLimit,
+      config: { rateLimit: { max: 4, timeWindow: "1 minute" } },
+    }, async (request, reply) => {
+      const business = await lodgingRecord(request);
+      if (request.body?.version !== business.version)
+        fail(409, "O cadastro mudou. Abra novamente as informações de reserva antes de pesquisar.");
+      const topic = data.filterText(request.body.topic);
+      const info = lodgingInfoFromForm(request.body);
+      if (!researchLodging)
+        return lodgingPage(request, reply.code(422), business, info, { topic, error: "A busca automática precisa ser ativada no servidor." });
+      const parsed = lodgingInfoSchema.safeParse(info);
+      if (!parsed.success)
+        return lodgingPage(request, reply.code(422), business, info, {
+          topic, error: "Confira os campos em edição antes de pesquisar.",
+        });
+      if (![business.data.name, business.data.city, business.data.address, business.data.number].every(Boolean))
+        return lodgingPage(request, reply.code(422), business, info, {
+          topic, error: "Preencha o nome, a cidade e o endereço completo no cadastro para pesquisar.",
+        });
+      try {
+        const findings = await researchLodging(business.data, topic);
+        const draft = findings && applyLodgingFindings(parsed.data, findings);
+        return lodgingPage(request, reply, business, draft ?? info, draft ? {
+          topic, notice: "Sugestões carregadas. Confira as fontes e salve os campos que deseja publicar.",
+        } : { topic, notice: "A busca não confirmou novas informações para este endereço." });
+      } catch (error) {
+        request.log.warn({ kind: error.name }, "Falha na pesquisa de informações de reserva");
+        return lodgingPage(request, reply, business, info, {
+          topic, error: "A busca web está indisponível. Revise a configuração ou preencha os dados no painel.",
+        });
+      }
+    });
     panel.get("/estabelecimentos/:id", async (request, reply) => {
       const detail = await data.businessDetails(db, requireId(request.params.id));
       if (!detail) fail(404, "Estabelecimento não encontrado.");
@@ -234,6 +307,7 @@ export async function adminRoutes(app, { db, origin, mediaDir, admin }) {
           edited: request.query.editado === "1",
           restored: request.query.restaurado === "1",
           highlightSaved: request.query.destaque === "1",
+          lodgingSaved: request.query.reservas === "1",
         }));
     });
     panel.post("/estabelecimentos/:id/destaque", { bodyLimit: formLimit }, async (request, reply) => {

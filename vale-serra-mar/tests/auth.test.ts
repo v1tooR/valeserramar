@@ -281,22 +281,10 @@ it.each(["register", "login"] as const)("retoma o plano e os destaques depois de
       password: "senha-de-teste",
       ...(mode === "register" ? { name: profile.name, phone: profile.phone } : {}),
     });
-    expect(mockSaveDraft).toHaveBeenCalledWith(expect.objectContaining({
-      id: "draft-anuncio-teste",
-      phone: profile.phone,
-      draftPlan: selection,
-    }));
-    expect(mockReset).toHaveBeenCalledWith({
-      index: 2,
-      routes: [
-        { name: "Home" },
-        { name: "Advertise" },
-        {
-          name: "BusinessWizard",
-          key: "BusinessWizard-draft-anuncio-teste",
-          params: { businessId: "draft-anuncio-teste", step: 0 },
-        },
-      ],
+    expect(mockSaveDraft).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith("Subscription", {
+      accountSubscription: true,
+      advertiserPlanSelection: selection,
     });
   } finally {
     await act(async () => tree.unmount());
