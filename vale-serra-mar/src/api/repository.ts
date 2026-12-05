@@ -18,6 +18,28 @@ import {
   workspaceSchema,
 } from "./schemas";
 import { z } from "zod";
+const googleStartSchema = z.object({
+  state: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  url: z.string().regex(/^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/),
+});
+const googleAuthResult = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("pending") }),
+  z.object({ status: z.literal("confirmed") }),
+  authSchema.extend({ status: z.literal("authenticated") }),
+]);
+export type GoogleAuthInput = {
+  purpose: "login" | "register" | "delete";
+  challenge: string;
+  advertiserTermsVersion?: string;
+};
+export type GoogleProof = { state: string; verifier: string };
+export type GoogleAuthResult = z.infer<typeof googleAuthResult>;
+export type AccountConfirmation = string | { google: GoogleProof };
+export type AuthData = {
+  email: string; password: string; name?: string; phone?: string;
+  advertiserTermsVersion?: string;
+};
+
 const asaasCheckoutUrl = z.string().regex(/^https:\/\/asaas\.com\/checkoutSession\/show\?id=[\w-]{1,100}$/);
 const advertiserBillingPlan = z.object({
   id: z.enum(["monthly", "annual"]),
@@ -133,15 +155,24 @@ export const repository = {
   reservations: () => get("/reservations", z.array(reservationSchema)),
   auth: (
     mode: "login" | "register",
-    data: { email: string; password: string; name?: string; phone?: string },
+    data: AuthData,
   ) => send(`/auth/${mode}`, "POST", data, authSchema),
+  startGoogleAuthorization: (data: GoogleAuthInput) =>
+    send("/auth/google/start", "POST", data, googleStartSchema),
+  finishGoogleAuthorization: (proof: GoogleProof) =>
+    send("/auth/google/complete", "POST", proof, googleAuthResult),
+  acceptAdvertiserTerms: (version: string) =>
+    send("/me/advertiser-terms", "POST", { version }, profileSchema),
   updateProfile: (data: Profile) => send("/me", "PATCH", data, profileSchema),
-  deleteAccount: async (password: string) => {
+  deleteAccount: async (confirmation: AccountConfirmation) => {
     try {
-      await request<void>("/me", { method: "DELETE", body: JSON.stringify({ password }) });
+      const body = typeof confirmation === "string" ? { password: confirmation } : confirmation;
+      await request<void>("/me", { method: "DELETE", body: JSON.stringify(body) });
     } catch (error) {
       if (error instanceof ApiError && error.status === 403)
-        throw new ApiError("Senha incorreta. Confira e tente novamente.", 403);
+        throw new ApiError(typeof confirmation === "string"
+          ? "Senha incorreta. Confira e tente novamente."
+          : "A autorização do Google expirou ou não corresponde a esta conta.", 403);
       if (error instanceof ApiError && error.status === 429)
         throw new ApiError("Muitas tentativas. Aguarde um minuto e tente novamente.", 429);
       throw error;

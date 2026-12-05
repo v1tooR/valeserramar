@@ -132,6 +132,8 @@ export const profileSchema = z.object({
   name: z.string(),
   email: z.string().email(),
   phone: z.string(),
+  authProvider: z.literal("google").nullish(),
+  advertiserTermsVersion: z.string().nullish(),
 });
 export const catalogSchema = z.object({
   businesses: z.array(businessSchema),

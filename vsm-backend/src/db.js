@@ -47,6 +47,7 @@ export async function migrate(db) {
       "009_highlights_by_city.sql",
       "010_asaas_subscriptions.sql",
       "011_asaas_account_checkout.sql",
+      "012_google_auth_and_advertiser_terms.sql",
     ]) {
       await client.query(
         await readFile(new URL("../sql/" + migration, import.meta.url), "utf8"),

@@ -136,6 +136,8 @@ export interface Profile {
   name: string;
   email: string;
   phone: string;
+  authProvider?: "google" | null;
+  advertiserTermsVersion?: string | null;
 }
 export interface Order {
   id: string;

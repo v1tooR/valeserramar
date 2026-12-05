@@ -1,5 +1,8 @@
 import { useReducedMotion } from "./src/components/Motion";
 import { Dialogs } from "./src/components/Dialogs";
+import { AdvertiserTermsScreen } from "./src/components/LegalConsent";
+import { EntryGate } from "./src/components/EntryGate";
+import { advertiserTermsVersion } from "./src/legal";
 import React from "react";
 import { ActivityIndicator, Platform, Text, View } from "react-native";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
@@ -177,6 +180,9 @@ function RoutedScreen(props: ScreenProps) {
         />
       </Page>
     );
+  const onboarding = route.name === "Activate" || route.name === "BusinessWizard";
+  if (onboarding && state.profile?.advertiserTermsVersion !== advertiserTermsVersion)
+    return <AdvertiserTermsScreen />;
   const Component = screens[route.name];
   return (
     <AdvertiserRegistrationContext.Provider
@@ -232,21 +238,23 @@ function Navigator() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <StoreProvider>
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: colors.white,
-            ...(Platform.OS === "web"
-              ? ({ width: "100%", maxWidth: 480, alignSelf: "center" } as const)
-              : {}),
-          }}
-        >
-          <Dialogs />
-          <StatusBar style="dark" />
-          <Navigator />
-        </View>
-      </StoreProvider>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.white,
+          ...(Platform.OS === "web"
+            ? ({ width: "100%", maxWidth: 480, alignSelf: "center" } as const)
+            : {}),
+        }}
+      >
+        <Dialogs />
+        <StatusBar style="dark" />
+        <EntryGate>
+          <StoreProvider>
+            <Navigator />
+          </StoreProvider>
+        </EntryGate>
+      </View>
     </SafeAreaProvider>
   );
 }

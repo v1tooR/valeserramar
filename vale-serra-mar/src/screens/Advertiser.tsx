@@ -1,3 +1,5 @@
+import { AdvertiserTermsCard } from "../components/LegalConsent";
+import { advertiserTermsVersion } from "../legal";
         import { Alert } from "../components/Dialogs";
 import { ApiError, errorMessage } from "../api/client";
 import { repository, type AdvertiserBillingPlan } from "../api/repository";
@@ -535,6 +537,8 @@ function SubscriptionDetails({ businessId, selectedPlan, onRegister }: {
   const subscription = data.value?.subscription ?? billing?.subscription;
   const registrationPlan = billing?.canRegister ? billing.subscription?.planId : null;
   const plans = selectedPlan ? billing?.plans.filter((plan) => plan.id === selectedPlan) : billing?.plans;
+  const { state } = useStore();
+  const needsTerms = !businessId && state.profile?.advertiserTermsVersion !== advertiserTermsVersion;
 
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
@@ -625,8 +629,11 @@ function SubscriptionDetails({ businessId, selectedPlan, onRegister }: {
           )}
         </View>
       )}
+      {needsTerms && (registrationPlan || (directCheckout && (billing?.canCheckout || billing?.checkoutUrl))) && (
+        <AdvertiserTermsCard />
+      )}
       {registrationPlan && (
-        <Button title="Cadastrar estabelecimento" icon="arrow-right" disabled={pending}
+        <Button title="Cadastrar estabelecimento" icon="arrow-right" disabled={pending || needsTerms}
           onPress={() => onRegister(registrationPlan)} />
       )}
       {directCheckout && billing?.canCheckout && (
@@ -636,14 +643,14 @@ function SubscriptionDetails({ businessId, selectedPlan, onRegister }: {
           {plans?.map((plan) => (
             <Button key={plan.id}
               title={plan.label + " · " + money(plan.amountCents / 100) + (plan.id === "monthly" ? " / mês" : " / ano")}
-              icon="credit-card" disabled={pending} onPress={() => confirmPlan(plan)}
+              icon="credit-card" disabled={pending || needsTerms} onPress={() => confirmPlan(plan)}
             />
           ))}
         </View>
       )}
       {directCheckout && billing?.checkoutUrl && (
         <Button title="Continuar pagamento no Asaas" icon="external-link"
-          disabled={pending} onPress={() => {
+          disabled={pending || needsTerms} onPress={() => {
             if (billing.checkoutUrl) void openExternal(billing.checkoutUrl);
           }} />
       )}

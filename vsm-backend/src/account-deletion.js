@@ -1,9 +1,11 @@
 import { row, rows, transaction } from "./db.js";
+import { consumeGoogleDeletion, googleProof } from "./google-auth.js";
+import { z } from "zod";
 import { requireNoAsaasContracts } from "./asaas-subscriptions.js";
 import { credentials } from "./schemas.js";
 import { checkPassword, fail, parse, session } from "./security.js";
 
-const confirmation = credentials.pick({ password: true });
+const confirmation = z.union([credentials.pick({ password: true }), z.object({ google: googleProof })]);
 
 export async function deleteAccountData(client, id, { eraseContent = false } = {}) {
   const businesses = await rows(client, `UPDATE vsm.businesses
@@ -43,7 +45,15 @@ export async function deleteAccountData(client, id, { eraseContent = false } = {
 
 export async function deleteOwnAccount(db, request) {
   const { accountId } = await session(db, request);
-  const { password } = parse(confirmation, request.body);
+  const proof = parse(confirmation, request.body);
+  if ("google" in proof) {
+    return transaction(db, async (client) => {
+      await session(client, request);
+      await consumeGoogleDeletion(client, accountId, proof.google);
+      return deleteAccountData(client, accountId, { eraseContent: true });
+    });
+  }
+  const { password } = proof;
   const account = await row(db, `SELECT password_hash FROM vsm.accounts
     WHERE id=$1 AND deleted_at IS NULL`, [accountId]);
   if (!account) fail(401, "Sessão inválida ou expirada.");

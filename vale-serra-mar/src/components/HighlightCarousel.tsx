@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import {
-  ImageBackground,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -42,7 +42,8 @@ export function HighlightCarousel({
   const city = groups.has(selectedCity) ? selectedCity : cities[0]?.[0] ?? "";
   const banners = groups.get(city)?.banners ?? [];
   const slides = banners.map((business) => business.id).join(",");
-  const count = banners.length + (onAdvertise ? 1 : 0);
+  const firstBanner = onAdvertise ? 1 : 0;
+  const count = banners.length + firstBanner;
   const { current, goTo, width, onLayout, scrollProps } = usePagedCarousel(
     count,
     onAdvertise ? `advertise:${slides}` : slides,
@@ -95,18 +96,23 @@ export function HighlightCarousel({
                   onPress={onAdvertise}
                 >
                   <View style={styles.surface}>
-                    <ImageBackground
-                      source={announcementArtwork}
-                      style={[styles.letterbox, styles.adArtwork]}
-                      resizeMode="cover"
-                    >
+                    <View style={styles.letterbox}>
+                      <Image
+                        accessible={false}
+                        source={announcementArtwork}
+                        style={styles.adImage}
+                        resizeMode="cover"
+                        fadeDuration={0}
+                      />
                       <View pointerEvents="none" style={styles.adShade} />
-                      <View style={styles.adBrand}>
-                        <Icon name="map-pin" color={c.yellow} size={13} />
-                        <Text style={styles.adLabel}>Vale, Serra e Mar</Text>
+                      <View style={styles.adContent}>
+                        <View style={styles.adBrand}>
+                          <Icon name="map-pin" color={c.yellow} size={13} />
+                          <Text style={styles.adLabel}>Vale, Serra e Mar</Text>
+                        </View>
+                        <Text style={styles.adTitle}>Seu negócio{"\n"}no mapa</Text>
                       </View>
-                      <Text style={styles.adTitle}>Seu negócio{"\n"}no mapa</Text>
-                    </ImageBackground>
+                    </View>
                     <View style={[styles.caption, styles.adCaption]}>
                       <View style={styles.adAction}>
                         <Text style={styles.adActionLabel}>Quero anunciar</Text>
@@ -117,35 +123,45 @@ export function HighlightCarousel({
                 </Tap>
               </View>
             )}
-            {banners.map((business) => (
-              <View key={business.id} style={[styles.slide, { width }]}>
-                <Tap
-                  accessibilityRole="button"
-                  accessibilityLabel={`Abrir ${business.name}`}
-                  style={styles.card}
-                  onPress={() =>
-                    nav.navigate("Business", { businessId: business.id })
-                  }
+            {banners.map((business, index) => {
+              const active = current === firstBanner + index;
+              return (
+                <View
+                  key={business.id}
+                  style={[styles.slide, { width }]}
+                  accessibilityElementsHidden={!active}
+                  importantForAccessibility={active ? "auto" : "no-hide-descendants"}
+                  aria-hidden={!active}
                 >
-                  <View style={styles.surface}>
-                    <BannerImage key={business.photo} photo={business.photo} />
-                    <View style={styles.caption}>
-                      <Text style={s.heading} numberOfLines={2}>
-                        {business.name}
-                      </Text>
-                      {!!business.city && (
-                        <View style={styles.location}>
-                          <Icon name="map-pin" size={14} />
-                          <Text style={styles.city} numberOfLines={1}>
-                            {business.city}
-                          </Text>
-                        </View>
-                      )}
+                  <Tap
+                    accessibilityRole="button"
+                    accessibilityLabel={`Abrir ${business.name}`}
+                    focusable={active}
+                    style={styles.card}
+                    onPress={() =>
+                      nav.navigate("Business", { businessId: business.id })
+                    }
+                  >
+                    <View style={styles.surface}>
+                      <BannerImage key={business.photo} photo={business.photo} />
+                      <View style={styles.caption}>
+                        <Text style={s.heading} numberOfLines={2}>
+                          {business.name}
+                        </Text>
+                        {!!business.city && (
+                          <View style={styles.location}>
+                            <Icon name="map-pin" size={14} />
+                            <Text style={styles.city} numberOfLines={1}>
+                              {business.city}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
                     </View>
-                  </View>
-                </Tap>
-              </View>
-            ))}
+                  </Tap>
+                </View>
+              );
+            })}
           </ScrollView>
         )}
         {width > 0 && count > 1 && (
@@ -207,7 +223,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: "#172F28",
   },
-  adArtwork: {
+  adImage: { ...StyleSheet.absoluteFill, width: "100%", height: "100%" },
+  adContent: {
+    flex: 1,
     justifyContent: "center",
     gap: 8,
     paddingHorizontal: 17,

@@ -20,6 +20,10 @@ const app = await createApp({
     .filter(Boolean),
   trustProxy: process.env.TRUST_PROXY === "1" ? 1 : false,
   logger: true,
+  google: {
+    clientId: process.env.GOOGLE_OAUTH_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_OAUTH_CLIENT_SECRET,
+  },
   asaas: {
     apiKey: process.env.ASAAS_PRODUCTION_API_KEY,
     webhookToken: process.env.ASAAS_WEBHOOK_TOKEN,

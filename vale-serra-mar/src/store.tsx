@@ -28,7 +28,8 @@ import {
   setAccessToken,
   setUnauthorizedHandler,
 } from "./api/client";
-import { repository } from "./api/repository";
+import { repository, type AccountConfirmation, type AuthData } from "./api/repository";
+import { advertiserTermsVersion } from "./legal";
 import { preferencesSchema } from "./api/schemas";
 import { clearPickedPhotos } from "./services/photos";
 const STORAGE_KEY = "vale-serra-mar:preferences:v2";
@@ -44,11 +45,13 @@ type Store = {
   setCatalogFilters: (changes: Partial<CatalogFilters>) => void;
   authenticate: (
     mode: "login" | "register",
-    data: { email: string; password: string; name?: string; phone?: string },
+    data: AuthData,
   ) => Promise<Profile>;
+  openSession: (result: { token: string; profile: Profile }) => Promise<Profile>;
+  acceptAdvertiserTerms: () => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (p: Profile) => Promise<void>;
-  deleteAccount: (password: string) => Promise<void>;
+  deleteAccount: (confirmation: AccountConfirmation) => Promise<void>;
   saveDraft: (b: Business) => void;
   saveBusiness: (b: Business) => Promise<void>;
   setTableReservations: (
@@ -281,6 +284,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (version !== revision.current)
       throw new ApiError("Sua sessão mudou. Entre novamente.");
   }
+  async function openSession({ token, profile }: { token: string; profile: Profile }) {
+    await setAccessToken(token);
+    revision.current++;
+    current.current = { ...current.current, authenticated: true, profile };
+    setState((s) => ({ ...s, authenticated: true, profile }));
+    await refresh();
+    return profile;
+  }
   async function saveBusiness(b: Business) {
     const version = revision.current;
     if (b.id.startsWith("draft-")) {
@@ -395,22 +406,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           requireCurrent(version);
           return products;
         },
-        authenticate: async (mode, data) => {
-          const result = await repository.auth(mode, data);
-          await setAccessToken(result.token);
-          revision.current++;
-          current.current = {
-            ...current.current,
-            authenticated: true,
-            profile: result.profile,
-          };
-          setState((s) => ({
-            ...s,
-            authenticated: true,
-            profile: result.profile,
-          }));
-          await refresh();
-          return result.profile;
+        authenticate: async (mode, data) => openSession(await repository.auth(mode, data)),
+        openSession,
+        acceptAdvertiserTerms: async () => {
+          const version = revision.current;
+          const profile = await repository.acceptAdvertiserTerms(advertiserTermsVersion);
+          requireCurrent(version);
+          setState((s) => ({ ...s, profile }));
         },
         logout: async () => {
           try {
@@ -427,9 +429,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           requireCurrent(version);
           setState((s) => ({ ...s, profile }));
         },
-        deleteAccount: async (password) => {
+        deleteAccount: async (confirmation) => {
           const version = revision.current;
-          await repository.deleteAccount(password);
+          await repository.deleteAccount(confirmation);
           if (version !== revision.current) return;
           const cleanup = Promise.allSettled([setAccessToken(""), clearPickedPhotos()]);
           clearPrivate(true);

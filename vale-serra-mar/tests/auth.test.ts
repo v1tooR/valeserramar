@@ -3,10 +3,11 @@ import React from "react";
 import { Text, TextInput } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { ApiError } from "../src/api/client";
-import { Button, Chip, Icon, Row } from "../src/components/ui";
+import { Button, Chip, Icon, Row, Toggle } from "../src/components/ui";
 import type { AdvertiserPlanSelection } from "../src/domain/advertiserPlans";
 import { initialState } from "../src/domain/catalog";
 import type { State } from "../src/domain/models";
+import { advertiserTermsVersion } from "../src/legal";
 import type { ScreenProps } from "../src/navigation";
 import { ProfileScreen } from "../src/screens/Discover";
 import { AdvertiseScreen, AuthScreen } from "../src/screens/OnboardingBusiness";
@@ -275,11 +276,21 @@ it.each(["register", "login"] as const)("retoma o plano e os destaques depois de
     const submit = tree.root.findAllByType(Button).find(
       ({ props }) => props.title === (mode === "login" ? "Entrar" : "Criar conta"),
     )!;
+    if (mode === "register") {
+      expect(submit.props.disabled).toBe(true);
+      await act(async () => submit.props.onPress());
+      expect(mockAuthenticate).not.toHaveBeenCalled();
+      const terms = tree.root.findAllByType(Toggle).find(
+        ({ props }) => props.title === "Li e aceito os Termos do Anunciante",
+      )!;
+      await act(async () => terms.props.onChange(true));
+      expect(submit.props.disabled).toBe(false);
+    }
     await act(async () => submit.props.onPress());
     expect(mockAuthenticate).toHaveBeenCalledWith(mode, {
       email: profile.email,
       password: "senha-de-teste",
-      ...(mode === "register" ? { name: profile.name, phone: profile.phone } : {}),
+      ...(mode === "register" ? { name: profile.name, phone: profile.phone, advertiserTermsVersion } : {}),
     });
     expect(mockSaveDraft).not.toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith("Subscription", {

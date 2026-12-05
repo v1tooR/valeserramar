@@ -1,5 +1,5 @@
 export const assets = {
-  mark: require("../assets/app-icon-foreground.png"),
+  mark: require("../assets/app-icon.png"),
   logoFull: require("../assets/asset-00.png"),
   landscape: require("../assets/landscape.png"),
   mountain: require("../assets/mountain.png"),

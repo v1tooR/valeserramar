@@ -152,3 +152,21 @@ Com Node.js 24, rode `npm ci` e `npm test` em Linux sem root, como WSL no
 Windows. O teste sobe PostgreSQL descartável e exercita as rotas HTTP sem usar o
 Supabase de produção. `TEST_PG_PORT` permite trocar a porta local de teste.
 Os dados de teste são descartados e nenhuma conta ou anúncio é criado em produção.
+
+## Login com Google no app
+
+No Google Cloud, crie um cliente OAuth do tipo **Aplicativo da Web** para o
+projeto do Vale, Serra e Mar. Em **URIs de redirecionamento autorizados**,
+cadastre o domínio público da API seguido de `/auth/google/callback`.
+
+```text
+https://api.valeserraemar.com.br/auth/google/callback
+```
+
+No `.env` da API, configure `GOOGLE_OAUTH_CLIENT_ID` e
+`GOOGLE_OAUTH_CLIENT_SECRET` com as credenciais desse cliente.
+Aplique a migração com `npm run migrate` e reinicie a API.
+
+Se o app OAuth estiver no modo de teste, cadastre os e-mails autorizados no
+Google Cloud. O retorno do navegador usa o esquema `valeserramar://` do app
+instalado.

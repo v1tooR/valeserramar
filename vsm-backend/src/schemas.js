@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { advertiserTermsVersion } from "./advertiser-terms.js";
 const photo = z.string();
 const hours = z.object({
   day: z.string(),
@@ -246,4 +247,5 @@ export const profileInput = profileSchema.extend({
 });
 export const registration = profileInput.extend({
   password: credentials.shape.password,
+  advertiserTermsVersion: advertiserTermsVersion.optional(),
 });

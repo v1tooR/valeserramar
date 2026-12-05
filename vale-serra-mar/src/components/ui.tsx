@@ -6,7 +6,6 @@ import React, { useState, useRef } from "react";
 import { Entrance } from "./Motion";
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -22,7 +21,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { colors as c, styles as s } from "../theme";
-import { assets } from "../assets";
+import { BrandMark } from "./BrandMark";
 import { useNav, type ScreenName } from "../navigation";
 import { useStore } from "../store";
 export type IconName = React.ComponentProps<typeof Feather>["name"];
@@ -280,6 +279,7 @@ export function Row({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       style={[s.card, s.row]}
     >
       <View style={u.smallIcon}>
@@ -385,11 +385,7 @@ export function BrandHeader({ showLocation = true }: { showLocation?: boolean })
         onPress={() => nav.reset({ index: 0, routes: [{ name: "Home" }] })}
         style={u.brandLogo}
       >
-        <Image
-          source={assets.mark}
-          style={{ width: 42, height: 42, borderRadius: 11 }}
-          resizeMode="contain"
-        />
+        <BrandMark size={42} radius={11} />
       </Pressable>
       {showLocation && (
         <Pressable
@@ -439,6 +435,7 @@ export function Tabs({
         <Pressable
           key={screen}
           accessibilityRole="tab"
+          accessibilityLabel={title}
           accessibilityState={{ selected: active === screen }}
           onPress={() =>
             nav.dispatch(CommonActions.navigate({ name: screen, pop: screen === "Home" }))
@@ -688,21 +685,22 @@ const u = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "nowrap",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
   },
   brandLogo: {
     width: 44,
     minHeight: 44,
+    flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
   },
   location: {
     flexDirection: "row",
-    gap: 4,
+    gap: 3,
     backgroundColor: c.mint,
     borderRadius: 20,
     minHeight: 30,
-    paddingHorizontal: 9,
+    paddingHorizontal: 7,
     paddingVertical: 5,
     flexShrink: 1,
     minWidth: 0,

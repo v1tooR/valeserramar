@@ -1,9 +1,14 @@
 import { PhoneField } from "../components/FormFields";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
+import type { AccountConfirmation, GoogleProof } from "../api/repository";
+import { GoogleAction } from "../components/GoogleAction";
+import { legalLinks } from "../legal";
+import { openExternal } from "../services/external";
+import { useGoogleAuthorization } from "../services/googleAuth";
 import { ApiError, errorMessage } from "../api/client";
 import { Alert } from "../components/Dialogs";
-import { Button, Field, Icon, Notice, Page, Row } from "../components/ui";
+import { Button, Field, Icon, Notice, Page, Row, Section } from "../components/ui";
 import { validPhone } from "../domain/logic";
 import type { Profile } from "../domain/models";
 import { useNav } from "../navigation";
@@ -32,6 +37,10 @@ export function SettingsScreen() {
           />
         </View>
       )}
+      <Section title="Privacidade e termos" />
+      <Row title="Política de Privacidade" icon="shield" onPress={() => openExternal(legalLinks.privacy)} />
+      <Row title="Termos de Uso" icon="file-text" onPress={() => openExternal(legalLinks.terms)} />
+      <Row title="Termos do Anunciante" icon="briefcase" onPress={() => openExternal(legalLinks.advertiserTerms)} />
     </Page>
   );
 }
@@ -53,7 +62,7 @@ function AccountDetails({ profile }: { profile: Profile }) {
     next.email !== profile.email ||
     next.phone !== profile.phone;
 
-  function edit(field: keyof Profile, value: string) {
+  function edit(field: "name" | "email" | "phone", value: string) {
     setDraft((current) => ({ ...current, [field]: value }));
     setMessage("");
     setError("");
@@ -163,12 +172,17 @@ export function DeleteAccountScreen() {
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [googleProof, setGoogleProof] = useState<GoogleProof | null>(null);
+  const googleAccount = state.profile?.authProvider === "google";
+  const google = useGoogleAuthorization(async (result, proof) => {
+    if (result.status === "confirmed") setGoogleProof(proof);
+  });
 
-  async function confirm() {
+  async function confirm(confirmation: AccountConfirmation) {
     setDeleting(true);
     setError("");
     try {
-      await deleteAccount(password);
+      await deleteAccount(confirmation);
       if (nav.isFocused()) {
         nav.reset({ index: 0, routes: [{ name: "Profile" }] });
         Alert.alert(
@@ -180,6 +194,7 @@ export function DeleteAccountScreen() {
       setError(errorMessage(error));
     } finally {
       setPassword("");
+      setGoogleProof(null);
       setVisible(false);
       setDeleting(false);
     }
@@ -206,25 +221,36 @@ export function DeleteAccountScreen() {
           visitantes continuam no histórico.
         </Text>
       </View>
-      <Field
-        label="Confirme sua senha"
-        value={password}
-        onChangeText={(value) => {
-          setPassword(value);
-          setError("");
-        }}
-        secureTextEntry={!visible}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="current-password"
-        maxLength={128}
-        editable={!deleting}
-        action={{
-          icon: visible ? "eye-off" : "eye",
-          label: visible ? "Ocultar senha" : "Mostrar senha",
-          onPress: () => setVisible(!visible),
-        }}
-      />
+      {googleAccount ? (
+        googleProof ? (
+          <Notice>Conta Google confirmada. Você já pode excluir a conta.</Notice>
+        ) : Platform.OS !== "web" ? (
+          <GoogleAction google={google} title="Confirmar com o Google"
+            onPress={() => google.open({ purpose: "delete" })} />
+        ) : (
+          <Notice>Confirme a exclusão pelo app no celular.</Notice>
+        )
+      ) : (
+        <Field
+          label="Confirme sua senha"
+          value={password}
+          onChangeText={(value) => {
+            setPassword(value);
+            setError("");
+          }}
+          secureTextEntry={!visible}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="current-password"
+          maxLength={128}
+          editable={!deleting}
+          action={{
+            icon: visible ? "eye-off" : "eye",
+            label: visible ? "Ocultar senha" : "Mostrar senha",
+            onPress: () => setVisible(!visible),
+          }}
+        />
+      )}
       {error ? (
         <Text accessibilityLiveRegion="polite" style={styles.error}>
           {error}
@@ -234,8 +260,11 @@ export function DeleteAccountScreen() {
         title="Excluir definitivamente"
         icon="trash-2"
         danger
-        onPress={confirm}
-        disabled={password.length < 8}
+        onPress={() => {
+          if (!googleAccount) return confirm(password);
+          if (googleProof) return confirm({ google: googleProof });
+        }}
+        disabled={googleAccount ? !googleProof : password.length < 8}
         loading={deleting}
       />
       <Button

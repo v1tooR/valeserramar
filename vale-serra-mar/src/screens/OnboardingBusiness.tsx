@@ -2,7 +2,11 @@ import { PhoneField, TimeField } from "../components/FormFields";
 import { Alert } from "../components/Dialogs";
 import { Tap as Pressable } from "../components/Motion";
 import React, { useState } from "react";
-import { Image, Text, View } from "react-native";
+import { Image, Platform, Text, View } from "react-native";
+import { GoogleAction } from "../components/GoogleAction";
+import { AdvertiserConsent } from "../components/LegalConsent";
+import { advertiserTermsVersion } from "../legal";
+import { useGoogleAuthorization } from "../services/googleAuth";
 import { assets, photoSource } from "../assets";
 import { regions } from "../domain/catalog";
 import { businessType, businessTypes } from "../domain/categories";
@@ -84,7 +88,7 @@ export function AdvertiseScreen() {
   );
 }
 export function AuthScreen({ route }: { route?: ScreenProps["route"] }) {
-  const { authenticate, state } = useStore(),
+  const { authenticate, openSession, state } = useStore(),
     nav = useNav();
   const selection = route?.params?.advertiserPlanSelection;
   const fromSettings = route?.params?.authFromSettings === true;
@@ -96,9 +100,22 @@ export function AuthScreen({ route }: { route?: ScreenProps["route"] }) {
     [phone, setPhone] = useState(""),
     [password, setPassword] = useState(""),
     [showPassword, setShowPassword] = useState(false),
+    [acceptedTerms, setAcceptedTerms] = useState(false),
+    [submitting, setSubmitting] = useState(false),
     [error, setError] = useState("");
+  const needsTerms = Boolean(selection && create);
+  const termsAccepted = !needsTerms || acceptedTerms;
+  const google = useGoogleAuthorization(async (result) => {
+    if (result.status !== "authenticated") return;
+    await openSession(result);
+    goToAccount();
+  });
   const selectMode = (next: boolean) => {
-    if (next !== create) setShowPassword(false);
+    if (google.phase !== "idle" || submitting) return;
+    if (next !== create) {
+      setShowPassword(false);
+      setAcceptedTerms(false);
+    }
     setCreate(next);
     setError("");
   };
@@ -110,11 +127,21 @@ export function AuthScreen({ route }: { route?: ScreenProps["route"] }) {
       return setError("Use uma senha com pelo menos 8 caracteres.");
     if (create && (!name.trim() || !validPhone(phone)))
       return setError("Preencha nome e telefone com DDD.");
-    await authenticate(create ? "register" : "login", {
-      email: email.trim().toLowerCase(),
-      password,
-      ...(create ? { name: name.trim(), phone } : {}),
-    });
+    if (!termsAccepted) return;
+    setSubmitting(true);
+    try {
+      await authenticate(create ? "register" : "login", {
+        email: email.trim().toLowerCase(),
+        password,
+        ...(create ? { name: name.trim(), phone } : {}),
+        ...(needsTerms ? { advertiserTermsVersion } : {}),
+      });
+      goToAccount();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+  function goToAccount() {
     if (!nav.isFocused()) return;
     if (selection) {
       nav.replace("Subscription", {
@@ -196,12 +223,25 @@ export function AuthScreen({ route }: { route?: ScreenProps["route"] }) {
           onPress: () => setShowPassword((visible) => !visible),
         }}
       />
+      {needsTerms && <AdvertiserConsent value={acceptedTerms} onChange={setAcceptedTerms} />}
       {error && <Notice tone="red">{error}</Notice>}
       <Button
         title={create ? "Criar conta" : "Entrar"}
         icon="arrow-right"
+        disabled={!termsAccepted || google.phase !== "idle"}
+        loading={submitting}
         onPress={submit}
       />
+      {Platform.OS !== "web" && (
+        <GoogleAction
+          google={google}
+          disabled={!termsAccepted || submitting}
+          onPress={() => google.open({
+            purpose: create ? "register" : "login",
+            ...(needsTerms ? { advertiserTermsVersion } : {}),
+          })}
+        />
+      )}
       <Button
         secondary
         title={

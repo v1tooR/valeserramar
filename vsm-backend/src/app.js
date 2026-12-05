@@ -6,6 +6,8 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
+import { profileResponse, publicProfile, registerAdvertiserTerms } from "./advertiser-terms.js";
+import { registerGoogleAuth } from "./google-auth.js";
 import { deleteOwnAccount } from "./account-deletion.js";
 import { registerAsaasSubscriptions } from "./asaas-subscriptions.js";
 import { maxImageBytes, saveWebp } from "./media.js";
@@ -26,7 +28,6 @@ import {
 const limit = (max) => ({
   config: { rateLimit: { max, timeWindow: "1 minute" } },
 });
-const publicProfile = "name,email,phone";
 
 export async function createApp({
   db,
@@ -37,6 +38,7 @@ export async function createApp({
   trustProxy = false,
   admin,
   asaas,
+  google,
 }) {
   const app = Fastify({
     logger,
@@ -84,6 +86,8 @@ export async function createApp({
     await db.query("SELECT 1 FROM vsm.accounts LIMIT 1");
     return { status: "ok" };
   });
+  registerGoogleAuth(app, { db, origin, config: google });
+  registerAdvertiserTerms(app, db);
   app.post("/auth/register", limit(8), async (req, reply) => {
     const data = parse(registration, req.body);
     const secret = await passwordHash(data.password);
@@ -91,11 +95,12 @@ export async function createApp({
       const id = randomUUID();
       const profile = await row(
         client,
-        "INSERT INTO vsm.accounts(id,email,name,phone,password_hash) VALUES($1,$2,$3,$4,$5) RETURNING " +
-          publicProfile,
-        [id, data.email, data.name, data.phone, secret],
+        `INSERT INTO vsm.accounts(id,email,name,phone,password_hash,advertiser_terms_version,advertiser_terms_accepted_at)
+         VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $6::text IS NOT NULL THEN now() END)
+         RETURNING ${publicProfile}`,
+        [id, data.email, data.name, data.phone, secret, data.advertiserTermsVersion ?? null],
       );
-      return { profile, token: await issueSession(client, id) };
+      return { profile: profileResponse(profile), token: await issueSession(client, id) };
     });
     return reply.code(201).send(result);
   });
@@ -111,7 +116,7 @@ export async function createApp({
          WHERE id=$1 AND email=$2 AND password_hash=$3 AND deleted_at IS NULL FOR SHARE`,
         [account.id, email, account.password_hash]);
       if (!current) fail(401, "E-mail ou senha inválidos.");
-      return { profile: current, token: await issueSession(client, account.id) };
+      return { profile: profileResponse(current), token: await issueSession(client, account.id) };
     });
   });
   app.post("/auth/logout", async (req, reply) => {
@@ -130,7 +135,7 @@ export async function createApp({
       [accountId],
     );
     if (!profile) fail(401, "Sessão inválida ou expirada.");
-    return profile;
+    return profileResponse(profile);
   });
   app.patch("/me", async (req) => {
     return transaction(db, async (client) => {
@@ -142,7 +147,7 @@ export async function createApp({
           SELECT 1 FROM vsm.sessions WHERE token_hash=$5 AND expires_at>now()
         ) RETURNING ${publicProfile}`, [accountId, name, email, phone, digest]);
       if (!profile) fail(401, "Sessão inválida ou expirada.");
-      return profile;
+      return profileResponse(profile);
     });
   });
   app.delete("/me", limit(5), async (req, reply) => {
