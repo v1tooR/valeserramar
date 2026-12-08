@@ -5,14 +5,14 @@ import { Button } from "./ui";
 import { openExternal } from "../services/external";
 import {
   mapHTML,
-  selectedBusiness,
+  selectedMapItem,
   type MapProps,
 } from "../maps/openStreetMap";
 
-export function BusinessMap({ businesses, onSelect, city, region }: MapProps) {
+export function BusinessMap({ businesses, publicPlaces, onSelect, city, region }: MapProps) {
   const html = useMemo(
-    () => mapHTML(businesses, { city, region }),
-    [businesses, city, region],
+    () => mapHTML(businesses, { city, region }, publicPlaces),
+    [businesses, city, publicPlaces, region],
   );
   const source = useMemo(() => ({ html }), [html]);
   const [attempt, setAttempt] = useState(0);
@@ -60,8 +60,8 @@ export function BusinessMap({ businesses, onSelect, city, region }: MapProps) {
         return false;
       }}
       onMessage={(event) => {
-        const business = selectedBusiness(event.nativeEvent.data, businesses);
-        if (business) onSelect(business);
+        const selected = selectedMapItem(event.nativeEvent.data, businesses, publicPlaces);
+        if (selected) onSelect(selected);
       }}
     />
   );

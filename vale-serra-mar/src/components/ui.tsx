@@ -2,7 +2,8 @@ import { Alert } from "./Dialogs";
 import { errorMessage } from "../api/client";
 import { Tap as Pressable } from "./Motion";
 import { CommonActions } from "@react-navigation/native";
-import React, { useState, useRef } from "react";
+import React, { useContext, useEffect, useState, useRef } from "react";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { Entrance } from "./Motion";
 import {
   ActivityIndicator,
@@ -22,6 +23,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { colors as c, styles as s } from "../theme";
 import { BrandMark } from "./BrandMark";
+import {
+  headerMarkRadius,
+  headerMarkSize,
+  SplashHandoffContext,
+} from "../splash/handoff";
 import { useNav, type ScreenName } from "../navigation";
 import { useStore } from "../store";
 export type IconName = React.ComponentProps<typeof Feather>["name"];
@@ -374,7 +380,32 @@ export function Stepper({
     </View>
   );
 }
-export function BrandHeader({ showLocation = true }: { showLocation?: boolean }) {
+function HomeHeaderMark() {
+  const handoff = useContext(SplashHandoffContext);
+  const flying = handoff?.flying;
+  const laidOut = handoff?.headerLaidOut;
+  const visibility = useAnimatedStyle(() => ({ opacity: flying?.get() ? 0 : 1 }));
+  useEffect(() => () => { laidOut?.set(false); }, [laidOut]);
+  return (
+    <Animated.View
+      ref={handoff?.headerMark}
+      collapsable={false}
+      onLayout={() => laidOut?.set(true)}
+      style={visibility}
+      testID="home-header-mark"
+    >
+      <BrandMark size={headerMarkSize} radius={headerMarkRadius} />
+    </Animated.View>
+  );
+}
+
+export function BrandHeader({
+  showLocation = true,
+  home = false,
+}: {
+  showLocation?: boolean;
+  home?: boolean;
+}) {
   const nav = useNav(),
     { state } = useStore();
   return (
@@ -385,7 +416,11 @@ export function BrandHeader({ showLocation = true }: { showLocation?: boolean })
         onPress={() => nav.reset({ index: 0, routes: [{ name: "Home" }] })}
         style={u.brandLogo}
       >
-        <BrandMark size={42} radius={11} />
+        {home ? (
+          <HomeHeaderMark />
+        ) : (
+          <BrandMark size={headerMarkSize} radius={headerMarkRadius} />
+        )}
       </Pressable>
       {showLocation && (
         <Pressable
@@ -567,7 +602,7 @@ export function Page({
             {right}
           </>
         ) : brand || tab ? (
-          <BrandHeader showLocation={brand} />
+          <BrandHeader showLocation={brand} home={tab === "Home"} />
         ) : (
           <View style={s.grow} />
         )}

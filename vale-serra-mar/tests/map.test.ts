@@ -1,15 +1,22 @@
 import { expect, it } from "@jest/globals";
 import { emptyBusiness, regions } from "../src/domain/catalog";
 import type { Business } from "../src/domain/models";
-import { mapHTML, selectedBusiness } from "../src/maps/openStreetMap";
+import { mapHTML, selectedMapItem } from "../src/maps/openStreetMap";
+import { publicPlacesFor, type PublicPlace } from "../src/maps/publicPlaces";
 
-function mapData(businesses: Business[], area?: Parameters<typeof mapHTML>[1]) {
-  const embeddedData = mapHTML(businesses, area).match(/^ +const data=(.*);$/m);
+function mapData(
+  businesses: Business[],
+  area?: Parameters<typeof mapHTML>[1],
+  places?: PublicPlace[],
+) {
+  const embeddedData = mapHTML(businesses, area, places).match(
+    /^ +const data=(.*);$/m,
+  );
   if (!embeddedData)
     throw new Error("O mapa não contém os dados de localização.");
   return JSON.parse(embeddedData[1]) as {
     viewport: [number, number][];
-    points: { id: string; lat: number; lng: number }[];
+    points: { id: string; kind: string; lat: number; lng: number }[];
   };
 }
 
@@ -68,15 +75,58 @@ it("enquadra e abre os pinos de estabelecimentos aprovados com coordenadas váli
   ]);
   expect(data.points.map(({ id }) => id)).toEqual([local.id, coast.id]);
   expect(
-    selectedBusiness(
-      JSON.stringify({ type: "select", id: coast.id }),
+    selectedMapItem(
+      JSON.stringify({ type: "select", kind: "business", id: coast.id }),
       businesses,
+      [],
     ),
-  ).toBe(coast);
+  ).toEqual({ kind: "business", id: coast.id });
   expect(
-    selectedBusiness(
-      JSON.stringify({ type: "select", id: invalid.id }),
+    selectedMapItem(
+      JSON.stringify({ type: "select", kind: "business", id: invalid.id }),
       businesses,
+      [],
+    ),
+  ).toBeUndefined();
+});
+
+it("inclui espaços públicos em todas as cidades e limita a seleção à área exibida", () => {
+  const all = publicPlacesFor();
+  expect(new Set(all.map((place) => place.id)).size).toBe(all.length);
+  for (const { name, cities } of regions) {
+    const regional = publicPlacesFor("", name);
+    expect(new Set(regional.map((place) => place.city))).toEqual(
+      new Set(cities),
+    );
+    for (const city of cities) {
+      const places = publicPlacesFor(city, name);
+      expect(places.length).toBeGreaterThanOrEqual(2);
+      expect(places.every((place) => place.city === city)).toBe(true);
+      const { points, viewport } = mapData([], { city, region: name }, places);
+      expect(points.map(({ kind }) => kind)).toEqual(
+        places.map(() => "public"),
+      );
+      expect(viewport).toEqual(
+        places.map(({ latitude, longitude }) => [latitude, longitude]),
+      );
+    }
+  }
+
+  const places = publicPlacesFor("cacapava");
+  const [shown] = places;
+  const [elsewhere] = publicPlacesFor("Taubaté");
+  expect(
+    selectedMapItem(
+      JSON.stringify({ type: "select", kind: "public", id: shown.id }),
+      [],
+      places,
+    ),
+  ).toEqual({ kind: "public", id: shown.id });
+  expect(
+    selectedMapItem(
+      JSON.stringify({ type: "select", kind: "public", id: elsewhere.id }),
+      [],
+      places,
     ),
   ).toBeUndefined();
 });

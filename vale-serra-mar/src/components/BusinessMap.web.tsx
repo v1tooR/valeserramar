@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import {
   mapHTML,
-  selectedBusiness,
+  selectedMapItem,
   type MapProps,
 } from "../maps/openStreetMap";
 
-export function BusinessMap({ businesses, onSelect, city, region }: MapProps) {
+export function BusinessMap({ businesses, publicPlaces, onSelect, city, region }: MapProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const html = useMemo(
-    () => mapHTML(businesses, { city, region }),
-    [businesses, city, region],
+    () => mapHTML(businesses, { city, region }, publicPlaces),
+    [businesses, city, publicPlaces, region],
   );
   useEffect(() => {
     const receive = (event: MessageEvent) => {
@@ -18,16 +18,16 @@ export function BusinessMap({ businesses, onSelect, city, region }: MapProps) {
         typeof event.data !== "string"
       )
         return;
-      const business = selectedBusiness(event.data, businesses);
-      if (business) onSelect(business);
+      const selected = selectedMapItem(event.data, businesses, publicPlaces);
+      if (selected) onSelect(selected);
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [businesses, onSelect]);
+  }, [businesses, onSelect, publicPlaces]);
   return (
     <iframe
       ref={frame}
-      title="Mapa dos estabelecimentos"
+      title="Mapa de negócios e espaços públicos"
       srcDoc={html}
       sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       referrerPolicy="strict-origin-when-cross-origin"

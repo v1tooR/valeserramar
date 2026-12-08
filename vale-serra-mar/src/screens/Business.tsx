@@ -22,7 +22,7 @@ import {
 import { businessType } from "../domain/categories";
 import type { Business } from "../domain/models";
 import { catalogFiltersFor } from "../domain/catalog";
-import { contact, directions, openExternal } from "../services/external";
+import { contact, directions, directionsToPoint, openExternal } from "../services/external";
 import { colors as c, styles as s } from "../theme";
 import {
   Badge,
@@ -37,20 +37,48 @@ import {
 } from "../components/ui";
 import { BusinessCard } from "../components/BusinessCard";
 import { BusinessMap } from "../components/BusinessMap";
-import { locatedBusinesses, nearbyBusinesses, type Coordinates } from "../maps/openStreetMap";
+import {
+  businessPinColor,
+  locatedBusinesses,
+  nearbyBusinesses,
+  publicPinColor,
+  type Coordinates,
+  type MapSelection,
+} from "../maps/openStreetMap";
+import { publicPlaceLabels, publicPlacesFor } from "../maps/publicPlaces";
 import { DeviceLocation, type LocationResult } from "../components/DeviceLocation";
 
 const kilometers = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+const mapLayers = {
+  all: "Todos",
+  business: "Negócios",
+  public: "Espaços públicos",
+} as const;
+type MapLayer = keyof typeof mapLayers;
+const emptyMapList = [] as const;
+
 export function MapScreen() {
   const { state } = useStore(),
     nav = useNav();
   const { height } = useWindowDimensions();
-  const filters = catalogFiltersFor(state);
+  const filters = useMemo(() => catalogFiltersFor(state), [state]);
   const { city, region, query } = filters;
-  const businesses = filterBusinesses(state.businesses, filters, query, region);
-  const located = locatedBusinesses(businesses);
-  const [selectedId, setSelectedId] = useState("");
-  const selected = located.find((b) => b.id === selectedId);
+  const located = useMemo(
+    () => locatedBusinesses(filterBusinesses(state.businesses, filters, query, region)),
+    [filters, query, region, state.businesses],
+  );
+  const places = useMemo(() => publicPlacesFor(city, region), [city, region]);
+  const [layer, setLayer] = useState<MapLayer>("all");
+  const [selection, setSelection] = useState<MapSelection>();
+  const businesses = layer === "public" ? emptyMapList : located;
+  const publicPlaces = layer === "business" ? emptyMapList : places;
+  const selected = selection?.kind === "business"
+    ? businesses.find((b) => b.id === selection.id)
+    : undefined;
+  const selectedPlace = selection?.kind === "public"
+    ? publicPlaces.find((place) => place.id === selection.id)
+    : undefined;
+  const total = businesses.length + publicPlaces.length;
   const [position, setPosition] = useState<Coordinates>();
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<"permission" | "unavailable">();
@@ -75,42 +103,69 @@ export function MapScreen() {
 
   return (
     <Page
-      title="Mapa de empresas"
+      title="Mapa do guia"
       subtitle={city || region || "Todas as regiões"}
       tab="Map"
+      right={<IconButton icon="map-pin" label="Trocar cidade" onPress={() => nav.navigate("ChooseCity")} />}
     >
+      <View style={s.wrap}>
+        {(Object.keys(mapLayers) as MapLayer[]).map((key) => (
+          <Chip
+            key={key}
+            title={mapLayers[key]}
+            selected={layer === key}
+            onPress={() => {
+              setLayer(key);
+              setSelection(undefined);
+            }}
+          />
+        ))}
+      </View>
       <View
-        style={{
-          height: Math.max(230, Math.min(400, height * 0.42)),
-          borderRadius: 24,
-          overflow: "hidden",
-          backgroundColor: c.mint,
-        }}
+        style={[mapStyles.viewport, { height: Math.max(230, Math.min(400, height * 0.42)) }]}
       >
         <BusinessMap
-          businesses={located}
+          businesses={businesses}
+          publicPlaces={publicPlaces}
           city={city}
           region={region}
-          onSelect={(b) => setSelectedId(b.id)}
+          onSelect={setSelection}
         />
+      </View>
+      <View style={s.wrap}>
+        {businesses.length > 0 && (
+          <View style={mapStyles.legendItem}>
+            <View style={[mapStyles.legendPin, { backgroundColor: businessPinColor }]} />
+            <Text style={s.muted}>Negócios</Text>
+          </View>
+        )}
+        {publicPlaces.length > 0 && (
+          <View style={mapStyles.legendItem}>
+            <View style={[mapStyles.legendPin, { backgroundColor: publicPinColor, borderRadius: 3 }]} />
+            <Text style={s.muted}>Espaços públicos</Text>
+          </View>
+        )}
       </View>
       <View style={s.between}>
         <Text style={s.heading}>
-          {located.length === 1 ? "1 lugar no mapa" : `${located.length} lugares no mapa`}
+          {total === 1 ? "1 lugar no mapa" : `${total} lugares no mapa`}
         </Text>
-        <Chip
-          title="Ver lista"
-          onPress={() => nav.navigate("Results")}
-        />
+        {layer !== "public" && <Chip title="Ver negócios" onPress={() => nav.navigate("Results")} />}
       </View>
-      <CollectionState
-        empty={!located.length}
-        title="Nenhum estabelecimento com localização disponível"
-      />
+      {layer === "public" ? (
+        total === 0 && <Notice>Nenhum espaço público cadastrado nesta seleção.</Notice>
+      ) : (
+        <CollectionState
+          empty={!total}
+          title="Nenhum local com coordenadas nesta seleção"
+        />
+      )}
       {locating && <DeviceLocation onResult={finishLocation} />}
-      {selected ? (
+      {(selected || selectedPlace) && (
+        <Section title="Local selecionado" action="Limpar seleção" onPress={() => setSelection(undefined)} />
+      )}
+      {selected && (
         <>
-          <Section title="Local selecionado" action="Limpar seleção" onPress={() => setSelectedId("")} />
           <BusinessCard business={selected} />
           <Button
             title="Como chegar"
@@ -118,7 +173,29 @@ export function MapScreen() {
             onPress={() => directions(selected)}
           />
         </>
-      ) : (
+      )}
+      {selectedPlace && (
+        <View style={[s.card, mapStyles.placeCard]}>
+          <Text style={s.heading}>{selectedPlace.name}</Text>
+          <Text style={s.muted}>{publicPlaceLabels[selectedPlace.category]} · {selectedPlace.city}</Text>
+          <Button title="Como chegar" icon="navigation" onPress={() => directionsToPoint(selectedPlace)} />
+        </View>
+      )}
+      {!selected && !selectedPlace && publicPlaces.length > 0 && (
+        <View style={mapStyles.placeList}>
+          <Section title="Espaços públicos" />
+          {publicPlaces.map((place) => (
+            <Row
+              key={place.id}
+              icon="map-pin"
+              title={place.name}
+              subtitle={`${publicPlaceLabels[place.category]} · ${place.city}`}
+              onPress={() => setSelection({ kind: "public", id: place.id })}
+            />
+          ))}
+        </View>
+      )}
+      {!selected && !selectedPlace && layer !== "public" && (
         <>
           <Section title="Perto de você" />
           {!position && !locationError && (
@@ -160,6 +237,15 @@ export function MapScreen() {
     </Page>
   );
 }
+
+const mapStyles = StyleSheet.create({
+  viewport: { borderRadius: 24, overflow: "hidden", backgroundColor: c.mint },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 6, marginRight: 8 },
+  legendPin: { width: 11, height: 11, borderRadius: 6 },
+  placeCard: { gap: 8 },
+  placeList: { gap: 10 },
+});
+
 function hasBanner(business: Business) {
   return business.segment !== "Hospedagem" && Boolean(business.highlights?.home || business.highlights?.explore);
 }

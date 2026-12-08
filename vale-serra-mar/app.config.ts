@@ -1,7 +1,10 @@
 import type { ExpoConfig } from "expo/config";
+import splash from "./splash.config.json";
+
+const androidTest = process.env.VSM_ANDROID_VARIANT === "test";
 
 const config: ExpoConfig = {
-  name: "Vale, Serra e Mar",
+  name: androidTest ? "Vale Teste" : "Vale, Serra e Mar",
   slug: "vale-serra-mar",
   owner: "eduudevv",
   extra: {
@@ -9,14 +12,14 @@ const config: ExpoConfig = {
       projectId: "b1199a5a-fb4f-4903-a1e8-c51618547354",
     },
   },
-  version: "0.2.26",
+  version: "0.2.28",
   icon: "./assets/app-icon.png",
   orientation: "portrait",
   userInterfaceStyle: "light",
-  scheme: "valeserramar",
+  scheme: androidTest ? "valeserramar-teste" : "valeserramar",
   android: {
-    package: "br.com.valeserraemar.app",
-    versionCode: 28,
+    package: androidTest ? "br.com.valeserraemar.tst" : "br.com.valeserraemar.app",
+    versionCode: 30,
     permissions: ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"],
     adaptiveIcon: {
       foregroundImage: "./assets/app-icon-foreground.png",
@@ -36,6 +39,16 @@ const config: ExpoConfig = {
     },
   },
   plugins: [
+    ["expo-dev-client", { addGeneratedScheme: !androidTest }],
+    ["expo-status-bar", { style: "light" }],
+    [
+      "expo-splash-screen",
+      {
+        ...splash,
+        resizeMode: "contain",
+        dark: { image: splash.image, backgroundColor: splash.backgroundColor },
+      },
+    ],
     "expo-secure-store",
     [
       "expo-image-picker",

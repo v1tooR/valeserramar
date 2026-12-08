@@ -1,6 +1,7 @@
 import { cityKey, compareNames, regions } from "../domain/catalog";
 import type { Business } from "../domain/models";
 import { leafletCSS, leafletJS } from "./leafletBundle";
+import { publicPlaceLabels, type PublicPlace } from "./publicPlaces";
 
 type MapArea = {
   city?: string;
@@ -8,13 +9,17 @@ type MapArea = {
 };
 
 export type MapProps = MapArea & {
-  businesses: Business[];
-  onSelect: (business: Business) => void;
+  businesses: readonly Business[];
+  publicPlaces: readonly PublicPlace[];
+  onSelect: (item: MapSelection) => void;
 };
 
 export type Coordinates = { latitude: number; longitude: number };
+export type MapSelection = { kind: "business" | "public"; id: string };
 type MapPoint = [latitude: number, longitude: number];
 type LocatedBusiness = Business & { latitude: number; longitude: number };
+export const businessPinColor = "#1D6B54";
+export const publicPinColor = "#175E85";
 
 // Sedes municipais do IBGE, Localidades do Brasil, Censo 2022.
 const cityCenters = {
@@ -38,7 +43,7 @@ const centersByCity = new Map(
   Object.entries(cityCenters).map(([city, center]) => [cityKey(city), center]),
 );
 
-export function locatedBusinesses(businesses: Business[]) {
+export function locatedBusinesses(businesses: readonly Business[]) {
   return businesses.filter(
     (b): b is LocatedBusiness =>
       b.status === "Aprovado" &&
@@ -78,28 +83,53 @@ function areaCoordinates({ city = "", region = "" }: MapArea): MapPoint[] {
     : Object.values(cityCenters);
 }
 
-export function selectedBusiness(data: string, businesses: Business[]) {
+export function selectedMapItem(
+  data: string,
+  businesses: readonly Business[],
+  publicPlaces: readonly PublicPlace[],
+): MapSelection | undefined {
   try {
     const value = JSON.parse(data);
-    return value?.type === "select" && typeof value.id === "string"
-      ? locatedBusinesses(businesses).find((b) => b.id === value.id)
-      : undefined;
+    if (value?.type !== "select" || typeof value.id !== "string") return;
+    const id: string = value.id;
+    if (value.kind === "public" && publicPlaces.some((place) => place.id === id)) {
+      return { kind: "public", id };
+    }
+    if (value.kind === "business" && locatedBusinesses(businesses).some((b) => b.id === id)) {
+      return { kind: "business", id };
+    }
   } catch {
     return undefined;
   }
 }
 
-export function mapHTML(businesses: Business[], area: MapArea = {}) {
-  const points = locatedBusinesses(businesses).map((b) => ({
-    id: b.id,
-    name: b.name,
-    lat: b.latitude,
-    lng: b.longitude,
-  }));
+export function mapHTML(
+  businesses: readonly Business[],
+  area: MapArea = {},
+  publicPlaces: readonly PublicPlace[] = [],
+) {
+  const points = [
+    ...locatedBusinesses(businesses).map((b) => ({
+      kind: "business",
+      id: b.id,
+      name: b.name,
+      lat: b.latitude,
+      lng: b.longitude,
+    })),
+    ...publicPlaces.map((place) => ({
+      kind: "public",
+      id: place.id,
+      name: place.name,
+      category: publicPlaceLabels[place.category],
+      lat: place.latitude,
+      lng: place.longitude,
+    })),
+  ];
   const viewport = points.length
     ? points.map(({ lat, lng }) => [lat, lng])
     : areaCoordinates(area);
-  const data = JSON.stringify({ points, viewport })
+  const maxZoom = area.city && publicPlaces.length ? 16 : 14;
+  const data = JSON.stringify({ points, viewport, maxZoom })
     .replace(/</g, "\\u003c")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
@@ -109,13 +139,16 @@ export function mapHTML(businesses: Business[], area: MapArea = {}) {
   .leaflet-control-attribution{font-size:10px!important;max-width:calc(100vw - 20px);white-space:normal}
   #status{position:absolute;top:12px;left:55px;right:12px;z-index:1000;padding:10px;border-radius:10px;background:white;color:#163e32;font-size:12px;box-shadow:0 2px 8px #0002}
   #retry{margin-left:8px;color:#1d6b54;border:0;background:#e8f4ed;padding:6px;border-radius:6px}
-  </style></head><body><div id="map" aria-label="Mapa dos estabelecimentos"></div><div id="status" role="status">Carregando mapa…</div>
+  .guide-pin{box-sizing:border-box;border:3px solid white;border-radius:50%;background:${businessPinColor};box-shadow:0 2px 4px #0005}
+  .guide-pin.public-pin{background:${publicPinColor};border-radius:7px}
+  .guide-pin:focus-visible{outline:3px solid #152d25;outline-offset:2px}
+  </style></head><body><div id="map" aria-label="Mapa de negócios e espaços públicos"></div><div id="status" role="status">Carregando mapa…</div>
   <script>${leafletJS}\n</script><script>
   const data=${data};
   const status=document.getElementById('status');
   const map=L.map('map',{zoomControl:true,attributionControl:true});
-  if(data.viewport.length===1)map.setView(data.viewport[0],14);
-  else map.fitBounds(data.viewport,{padding:[32,32],maxZoom:14});
+  if(data.viewport.length===1)map.setView(data.viewport[0],data.maxZoom);
+  else map.fitBounds(data.viewport,{padding:[32,32],maxZoom:data.maxZoom});
   const layer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
     minZoom:3,maxZoom:19,keepBuffer:0,updateWhenIdle:true,
     attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>'
@@ -148,13 +181,18 @@ export function mapHTML(businesses: Business[], area: MapArea = {}) {
     else status.hidden=true;
   });
   layer.addTo(map);
-  function send(id){const message=JSON.stringify({type:'select',id});
+  function send(point){const message=JSON.stringify({type:'select',kind:point.kind,id:point.id});
     if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(message);
     else window.parent.postMessage(message,'*');}
   data.points.forEach(p=>{
-    const label=document.createElement('span');label.textContent=p.name;
-    const marker=L.circleMarker([p.lat,p.lng],{radius:10,color:'#fff',weight:3,fillColor:'#1d6b54',fillOpacity:1}).addTo(map);
-    marker.bindTooltip(label);marker.on('click',()=>send(p.id));
+    const label=document.createElement('span');
+    label.textContent=p.category?p.name+' · '+p.category:p.name;
+    const isPublic=p.kind==='public';
+    const icon=L.divIcon({className:isPublic?'guide-pin public-pin':'guide-pin',iconSize:[24,24],iconAnchor:[12,12]});
+    const marker=L.marker([p.lat,p.lng],{icon,title:p.name,zIndexOffset:isPublic?100:0}).addTo(map);
+    marker.getElement().setAttribute('aria-label',label.textContent);
+    marker.bindTooltip(label,{direction:'top',offset:[0,-10]});
+    marker.on('click',()=>{marker.openTooltip();send(p);});
   });
   window.addEventListener('resize',()=>map.invalidateSize());
   </script></body></html>`;

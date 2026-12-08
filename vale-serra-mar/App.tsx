@@ -3,11 +3,11 @@ import { Dialogs } from "./src/components/Dialogs";
 import { AdvertiserTermsScreen } from "./src/components/LegalConsent";
 import { EntryGate } from "./src/components/EntryGate";
 import { advertiserTermsVersion } from "./src/legal";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Text, View } from "react-native";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { StoreProvider, useStore } from "./src/store";
 import { colors } from "./src/theme";
@@ -192,9 +192,15 @@ function RoutedScreen(props: ScreenProps) {
     </AdvertiserRegistrationContext.Provider>
   );
 }
-function Navigator() {
+function Navigator({ onReady }: { onReady: () => void }) {
   const reducedMotion = useReducedMotion();
-  const { state, ready } = useStore();
+  const { state, ready, loading } = useStore();
+  const [navigationReady, setNavigationReady] = useState(false);
+  const hasCity = Boolean(state.region && state.city);
+  useEffect(() => {
+    if (navigationReady && (!hasCity || !loading)) onReady();
+  }, [hasCity, loading, navigationReady, onReady]);
+
   if (!ready)
     return (
       <View
@@ -211,6 +217,7 @@ function Navigator() {
     );
   return (
     <NavigationContainer
+      onReady={() => setNavigationReady(true)}
       theme={{
         ...DefaultTheme,
         colors: {
@@ -221,7 +228,7 @@ function Navigator() {
       }}
     >
       <Stack.Navigator
-        initialRouteName={state.region && state.city ? "Home" : "ChooseCity"}
+        initialRouteName={hasCity ? "Home" : "ChooseCity"}
         screenOptions={{
           headerShown: false,
           animation: reducedMotion ? "none" : "slide_from_right",
@@ -237,7 +244,7 @@ function Navigator() {
 }
 export default function App() {
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <View
         style={{
           flex: 1,
@@ -250,9 +257,11 @@ export default function App() {
         <Dialogs />
         <StatusBar style="dark" />
         <EntryGate>
-          <StoreProvider>
-            <Navigator />
-          </StoreProvider>
+          {(onReady) => (
+            <StoreProvider>
+              <Navigator onReady={onReady} />
+            </StoreProvider>
+          )}
         </EntryGate>
       </View>
     </SafeAreaProvider>

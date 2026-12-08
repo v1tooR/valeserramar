@@ -10,7 +10,8 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.valeserraemar.com.br"
+        "EXPO_PUBLIC_API_URL": "https://api.valeserraemar.com.br",
+        "VSM_ANDROID_VARIANT": "test"
       },
       "android": {
         "buildType": "apk",

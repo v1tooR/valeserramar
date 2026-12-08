@@ -570,7 +570,7 @@ it("lista os lugares aprovados por distância quando o mapa está sem seleção"
   expect(root.findAllByType(BusinessCard)[0].props.distanceLabel).toBe(
     "Menos de 0,1 km",
   );
-  await act(async () => root.findByType(BusinessMap).props.onSelect(local));
+  await act(async () => root.findByType(BusinessMap).props.onSelect({ kind: "business", id: local.id }));
   expect(businessIds()).toEqual([local.id]);
   const section = root
     .findAllByType(Section)
