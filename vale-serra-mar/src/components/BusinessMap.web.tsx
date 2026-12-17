@@ -27,7 +27,7 @@ export function BusinessMap({ businesses, publicPlaces, onSelect, city, region }
   return (
     <iframe
       ref={frame}
-      title="Mapa de negócios e espaços públicos"
+      title="Mapa de negócios e locais públicos"
       srcDoc={html}
       sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       referrerPolicy="strict-origin-when-cross-origin"

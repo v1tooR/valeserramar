@@ -45,17 +45,24 @@ import {
   type Coordinates,
   type MapSelection,
 } from "../maps/openStreetMap";
-import { publicPlaceLabels, publicPlacesFor } from "../maps/publicPlaces";
+import {
+  publicPlaceGroups,
+  publicPlaceTypes,
+  publicPlacesFor,
+  type PublicPlaceGroup,
+} from "../maps/publicPlaces";
+import { PublicPlacesList } from "../components/PublicPlacesList";
 import { DeviceLocation, type LocationResult } from "../components/DeviceLocation";
 
 const kilometers = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const mapLayers = {
   all: "Todos",
   business: "Negócios",
-  public: "Espaços públicos",
+  public: "Público",
 } as const;
 type MapLayer = keyof typeof mapLayers;
 const emptyMapList = [] as const;
+const placeGroupKeys = Object.keys(publicPlaceGroups) as PublicPlaceGroup[];
 
 export function MapScreen() {
   const { state } = useStore(),
@@ -68,10 +75,20 @@ export function MapScreen() {
     [filters, query, region, state.businesses],
   );
   const places = useMemo(() => publicPlacesFor(city, region), [city, region]);
+  const groups = useMemo(() => {
+    const available = new Set(places.map(({ category }) => publicPlaceTypes[category].group));
+    return placeGroupKeys.filter((key) => available.has(key));
+  }, [places]);
   const [layer, setLayer] = useState<MapLayer>("all");
+  const [publicGroup, setPublicGroup] = useState<PublicPlaceGroup>();
   const [selection, setSelection] = useState<MapSelection>();
+  const activeGroup = publicGroup && groups.includes(publicGroup) ? publicGroup : undefined;
   const businesses = layer === "public" ? emptyMapList : located;
-  const publicPlaces = layer === "business" ? emptyMapList : places;
+  const publicPlaces = useMemo(() => {
+    if (layer === "business") return emptyMapList;
+    if (layer !== "public" || !activeGroup) return places;
+    return places.filter(({ category }) => publicPlaceTypes[category].group === activeGroup);
+  }, [activeGroup, layer, places]);
   const selected = selection?.kind === "business"
     ? businesses.find((b) => b.id === selection.id)
     : undefined;
@@ -96,6 +113,16 @@ export function MapScreen() {
     }
   }, []);
 
+  function changeLayer(nextLayer: MapLayer) {
+    setLayer(nextLayer);
+    setSelection(undefined);
+  }
+
+  function changePublicGroup(group?: PublicPlaceGroup) {
+    setPublicGroup(group);
+    setSelection(undefined);
+  }
+
   function locate() {
     setLocationError(undefined);
     setLocating(true);
@@ -114,13 +141,23 @@ export function MapScreen() {
             key={key}
             title={mapLayers[key]}
             selected={layer === key}
-            onPress={() => {
-              setLayer(key);
-              setSelection(undefined);
-            }}
+            onPress={() => changeLayer(key)}
           />
         ))}
       </View>
+      {layer === "public" && groups.length > 0 && (
+        <View style={s.wrap}>
+          <Chip title="Todas as categorias" selected={!activeGroup} onPress={() => changePublicGroup()} />
+          {groups.map((group) => (
+            <Chip
+              key={group}
+              title={publicPlaceGroups[group]}
+              selected={activeGroup === group}
+              onPress={() => changePublicGroup(group)}
+            />
+          ))}
+        </View>
+      )}
       <View
         style={[mapStyles.viewport, { height: Math.max(230, Math.min(400, height * 0.42)) }]}
       >
@@ -142,7 +179,7 @@ export function MapScreen() {
         {publicPlaces.length > 0 && (
           <View style={mapStyles.legendItem}>
             <View style={[mapStyles.legendPin, { backgroundColor: publicPinColor, borderRadius: 3 }]} />
-            <Text style={s.muted}>Espaços públicos</Text>
+            <Text style={s.muted}>Locais públicos</Text>
           </View>
         )}
       </View>
@@ -153,7 +190,7 @@ export function MapScreen() {
         {layer !== "public" && <Chip title="Ver negócios" onPress={() => nav.navigate("Results")} />}
       </View>
       {layer === "public" ? (
-        total === 0 && <Notice>Nenhum espaço público cadastrado nesta seleção.</Notice>
+        total === 0 && <Notice>Nenhum local público mapeado nesta seleção.</Notice>
       ) : (
         <CollectionState
           empty={!total}
@@ -177,23 +214,20 @@ export function MapScreen() {
       {selectedPlace && (
         <View style={[s.card, mapStyles.placeCard]}>
           <Text style={s.heading}>{selectedPlace.name}</Text>
-          <Text style={s.muted}>{publicPlaceLabels[selectedPlace.category]} · {selectedPlace.city}</Text>
+          <Text style={s.muted}>{publicPlaceTypes[selectedPlace.category].label} · {selectedPlace.city}</Text>
           <Button title="Como chegar" icon="navigation" onPress={() => directionsToPoint(selectedPlace)} />
         </View>
       )}
-      {!selected && !selectedPlace && publicPlaces.length > 0 && (
-        <View style={mapStyles.placeList}>
-          <Section title="Espaços públicos" />
-          {publicPlaces.map((place) => (
-            <Row
-              key={place.id}
-              icon="map-pin"
-              title={place.name}
-              subtitle={`${publicPlaceLabels[place.category]} · ${place.city}`}
-              onPress={() => setSelection({ kind: "public", id: place.id })}
-            />
-          ))}
-        </View>
+      {layer === "public" && publicPlaces.length > 0 && (
+        <PublicPlacesList
+          key={[city, region, activeGroup].join("/")}
+          places={publicPlaces}
+          hidden={!!selectedPlace}
+          onSelect={({ id }) => setSelection({ kind: "public", id })}
+        />
+      )}
+      {layer === "all" && !selected && !selectedPlace && publicPlaces.length > 0 && (
+        <Section title="Locais públicos" action="Ver lista" onPress={() => changeLayer("public")} />
       )}
       {!selected && !selectedPlace && layer !== "public" && (
         <>
@@ -243,7 +277,6 @@ const mapStyles = StyleSheet.create({
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6, marginRight: 8 },
   legendPin: { width: 11, height: 11, borderRadius: 6 },
   placeCard: { gap: 8 },
-  placeList: { gap: 10 },
 });
 
 function hasBanner(business: Business) {

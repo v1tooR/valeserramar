@@ -1,7 +1,8 @@
 import { cityKey, compareNames, regions } from "../domain/catalog";
 import type { Business } from "../domain/models";
 import { leafletCSS, leafletJS } from "./leafletBundle";
-import { publicPlaceLabels, type PublicPlace } from "./publicPlaces";
+import { leafletMarkerClusterJS } from "./leafletMarkerCluster";
+import { publicPlaceTypes, type PublicPlace } from "./publicPlaces";
 
 type MapArea = {
   city?: string;
@@ -120,7 +121,7 @@ export function mapHTML(
       kind: "public",
       id: place.id,
       name: place.name,
-      category: publicPlaceLabels[place.category],
+      category: publicPlaceTypes[place.category].label,
       lat: place.latitude,
       lng: place.longitude,
     })),
@@ -141,9 +142,10 @@ export function mapHTML(
   #retry{margin-left:8px;color:#1d6b54;border:0;background:#e8f4ed;padding:6px;border-radius:6px}
   .guide-pin{box-sizing:border-box;border:3px solid white;border-radius:50%;background:${businessPinColor};box-shadow:0 2px 4px #0005}
   .guide-pin.public-pin{background:${publicPinColor};border-radius:7px}
-  .guide-pin:focus-visible{outline:3px solid #152d25;outline-offset:2px}
-  </style></head><body><div id="map" aria-label="Mapa de negócios e espaços públicos"></div><div id="status" role="status">Carregando mapa…</div>
-  <script>${leafletJS}\n</script><script>
+  .guide-cluster{box-sizing:border-box;display:grid;place-items:center;border:3px solid white;border-radius:50%;background:${publicPinColor};color:white;font-size:13px;font-weight:700;box-shadow:0 2px 4px #0005}
+  .guide-pin:focus-visible,.guide-cluster:focus-visible{outline:3px solid #152d25;outline-offset:2px}
+  </style></head><body><div id="map" aria-label="Mapa de negócios e locais públicos"></div><div id="status" role="status">Carregando mapa…</div>
+  <script>${leafletJS}\n${leafletMarkerClusterJS}\n</script><script>
   const data=${data};
   const status=document.getElementById('status');
   const map=L.map('map',{zoomControl:true,attributionControl:true});
@@ -184,16 +186,35 @@ export function mapHTML(
   function send(point){const message=JSON.stringify({type:'select',kind:point.kind,id:point.id});
     if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(message);
     else window.parent.postMessage(message,'*');}
+  const publicMarkers=L.markerClusterGroup({
+    animate:false,
+    showCoverageOnHover:false,
+    maxClusterRadius:42,
+    chunkedLoading:true,
+    chunkInterval:16,
+    chunkDelay:16,
+    iconCreateFunction(cluster){
+      const count=cluster.getChildCount();
+      const label=document.createElement('span');
+      label.textContent=count;
+      label.setAttribute('aria-label',count+' locais públicos, ampliar');
+      return L.divIcon({className:'guide-cluster',html:label,iconSize:[38,38]});
+    }
+  }).addTo(map);
+  const grouped=[];
   data.points.forEach(p=>{
     const label=document.createElement('span');
     label.textContent=p.category?p.name+' · '+p.category:p.name;
     const isPublic=p.kind==='public';
     const icon=L.divIcon({className:isPublic?'guide-pin public-pin':'guide-pin',iconSize:[24,24],iconAnchor:[12,12]});
-    const marker=L.marker([p.lat,p.lng],{icon,title:p.name,zIndexOffset:isPublic?100:0}).addTo(map);
-    marker.getElement().setAttribute('aria-label',label.textContent);
+    const marker=L.marker([p.lat,p.lng],{icon,title:p.name,zIndexOffset:isPublic?100:0});
+    marker.on('add',()=>marker.getElement().setAttribute('aria-label',label.textContent));
     marker.bindTooltip(label,{direction:'top',offset:[0,-10]});
     marker.on('click',()=>{marker.openTooltip();send(p);});
+    if(isPublic)grouped.push(marker);
+    else marker.addTo(map);
   });
+  publicMarkers.addLayers(grouped);
   window.addEventListener('resize',()=>map.invalidateSize());
   </script></body></html>`;
 }

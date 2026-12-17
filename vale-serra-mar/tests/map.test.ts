@@ -2,7 +2,12 @@ import { expect, it } from "@jest/globals";
 import { emptyBusiness, regions } from "../src/domain/catalog";
 import type { Business } from "../src/domain/models";
 import { mapHTML, selectedMapItem } from "../src/maps/openStreetMap";
-import { publicPlacesFor, type PublicPlace } from "../src/maps/publicPlaces";
+import {
+  publicPlaceTypes,
+  publicPlacesFor,
+  searchPublicPlaces,
+  type PublicPlace,
+} from "../src/maps/publicPlaces";
 
 function mapData(
   businesses: Business[],
@@ -129,4 +134,27 @@ it("inclui espaços públicos em todas as cidades e limita a seleção à área 
       places,
     ),
   ).toBeUndefined();
+});
+
+it("inclui saúde e turismo nos 14 municípios e pesquisa por nome, cidade e categoria", () => {
+  const all = publicPlacesFor();
+  expect(all.length).toBeGreaterThan(3000);
+  expect(new Set(all.map(({ city }) => city)).size).toBe(14);
+
+  for (const { cities } of regions) {
+    for (const city of cities) {
+      const groups = new Set(
+        publicPlacesFor(city).map(({ category }) => publicPlaceTypes[category].group),
+      );
+      expect(groups.has("health")).toBe(true);
+      expect(groups.has("leisure")).toBe(true);
+    }
+  }
+
+  expect(searchPublicPlaces(all, "hospital paraibuna").map(({ name }) => name))
+    .toContain("Santa Casa de Paraibuna");
+  expect(searchPublicPlaces(all, "hospital ubatuba").map(({ name }) => name))
+    .toContain("Santa Casa de Misericórdia de Ubatuba");
+  expect(searchPublicPlaces(all, "sao bento mirante").length).toBeGreaterThan(0);
+  expect(searchPublicPlaces(all, "xxxxxxxxxx")).toHaveLength(0);
 });
