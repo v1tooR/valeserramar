@@ -13,6 +13,7 @@ import { cityKey, compareNames } from "../domain/catalog";
 import type { Business } from "../domain/models";
 import { useNav } from "../navigation";
 import { colors as c, styles as s } from "../theme";
+import { openExternal } from "../services/external";
 import { BannerImage, bannerAspectRatio } from "./BusinessPhotos";
 import { Tap } from "./Motion";
 import { Chip, Icon, Section } from "./ui";
@@ -20,7 +21,7 @@ import { usePagedCarousel } from "./usePagedCarousel";
 
 const autoAdvanceMs = 5000;
 const dotTargetWidth = 44;
-const announcementArtwork: ImageSourcePropType = require("../../assets/inicio-anuncie.jpg");
+const announcementArtwork: ImageSourcePropType = require("../../assets/praia-enseada.jpg");
 
 export function HighlightCarousel({
   businesses,
@@ -108,6 +109,14 @@ export function HighlightCarousel({
                           ? "Indicar empresa"
                           : "Quero anunciar meu negócio"
                       }
+                      accessibilityHint="Mantenha pressionado para ver a fonte e a licença da fotografia"
+                      onLongPress={() =>
+                        openExternal(
+                          referral
+                            ? "https://commons.wikimedia.org/wiki/File:Ubatuba_Praia_do_F%C3%A9lix.jpg"
+                            : "https://commons.wikimedia.org/wiki/File:Praia-da-enseada-ubatuba-170103-012.jpg",
+                        )
+                      }
                       focusable={active}
                       style={styles.card}
                       onPress={
@@ -122,7 +131,7 @@ export function HighlightCarousel({
                             accessible={false}
                             source={
                               referral
-                                ? require("../../assets/landscape.png")
+                                ? require("../../assets/praia-felix.jpg")
                                 : announcementArtwork
                             }
                             style={styles.adImage}
@@ -130,6 +139,9 @@ export function HighlightCarousel({
                             fadeDuration={0}
                           />
                           <View pointerEvents="none" style={styles.adShade} />
+                          <Text style={styles.photoCredit}>
+                            {referral ? "Gilmara" : "Deyves Martins"} · CC BY-SA 4.0
+                          </Text>
                           <View style={styles.adContent}>
                             <View style={styles.adBrand}>
                               <Icon
@@ -268,6 +280,16 @@ const styles = StyleSheet.create({
     backgroundColor: "#172F28",
   },
   adImage: { ...StyleSheet.absoluteFill, width: "100%", height: "100%" },
+  photoCredit: {
+    position: "absolute",
+    bottom: 6,
+    right: 10,
+    color: c.white,
+    fontSize: 10,
+    textShadowColor: c.dark,
+    textShadowRadius: 3,
+    textShadowOffset: { width: 0, height: 1 },
+  },
   adContent: {
     flex: 1,
     justifyContent: "center",
