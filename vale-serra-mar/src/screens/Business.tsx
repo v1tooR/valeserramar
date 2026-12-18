@@ -1,7 +1,7 @@
 import { combine, kinds, type Kind } from "../features/publico/service";
 import { Details } from "../features/publico/Details";
 import { useGuide } from "../features/cidade/service";
-import { Status } from "../features/cidade/shared";
+import { BusBoard } from "../features/onibus/BusBoard";
 import { CollectionState } from "../components/CollectionState";
 import { Alert } from "../components/Dialogs";
 import { Tap as Pressable } from "../components/Motion";
@@ -204,10 +204,7 @@ export function MapScreen() {
           />
         ))}
       </View>
-      {layer === "public" && <>
-        <Row title="Horários de ônibus" icon="clock" onPress={()=>nav.navigate("Buses",{guideCity:city||state.city})}/>
-        <Status result={guide} />
-      </>}
+      {layer === "public" && <BusBoard result={guide} />}
       {layer === "public" && groups.length > 0 && (
         <ScrollView
           horizontal

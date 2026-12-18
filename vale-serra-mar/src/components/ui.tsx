@@ -495,6 +495,10 @@ export function BrandHeader({
           <Icon name="chevron-down" size={16} />
         </Pressable>
       )}
+      {home && <Pressable accessibilityRole="button" accessibilityLabel="Anunciar um estabelecimento" onPress={()=>nav.navigate(state.authenticated ? "BusinessWelcome" : "Advertise")} style={u.advertise}>
+        <Icon name="briefcase" color={c.dark} size={16}/>
+        <Text style={u.advertiseLabel}>Anunciar</Text>
+      </Pressable>}
     </View>
   );
 }
@@ -800,6 +804,18 @@ const u = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
+  advertise: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: "auto",
+    minHeight: 44,
+    paddingHorizontal: 12,
+    gap: 6,
+    borderRadius: 20,
+    backgroundColor: c.sun,
+  },
+  advertiseLabel: { ...s.heading, fontSize: 13, lineHeight: 18, letterSpacing: 0, color:c.dark },
   brandLogo: {
     width: 44,
     minHeight: 44,

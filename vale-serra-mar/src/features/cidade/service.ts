@@ -1,9 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useState } from "react";
 import { request, ApiError } from "../../api/client";
-import { examples, cities } from "./examples";
+import { combinePublished } from "./published";
+import { AppState } from "react-native";
 import { guide, type Guide } from "./schema";
-export const demo = process.env.EXPO_PUBLIC_GUIA_DEMO === "1";
+
 type Result = {
   city: string;
   data?: Guide;
@@ -13,9 +14,8 @@ type Result = {
 };
 const pending = new Map<string, Promise<Result>>();
 export async function fetchGuide(city: string): Promise<Result> {
-  const key = "city-guide:v1:" + city;
-  if (demo && cities.includes(city))
-    return { city, data: examples(city), loading: false };
+  const key = "city-guide:v2:" + city;
+
   try {
     const data = guide.parse(
       await request("/city-guide?city=" + encodeURIComponent(city)),
@@ -23,7 +23,7 @@ export async function fetchGuide(city: string): Promise<Result> {
     if (data.city !== city) throw Error();
     const result = { city, data, saved: Date.now(), loading: false };
     await AsyncStorage.setItem(key, JSON.stringify(result)).catch(() => {});
-    return result;
+    return { ...result, data: combinePublished(city, data) };
   } catch (e) {
     const error = e instanceof ApiError && !e.status ? "offline" : "error";
     try {
@@ -31,13 +31,13 @@ export async function fetchGuide(city: string): Promise<Result> {
       if (cache?.data?.city === city && Number.isFinite(cache.saved))
         return {
           city,
-          data: guide.parse(cache.data),
+          data: combinePublished(city, guide.parse(cache.data)),
           loading: false,
           error,
           saved: cache.saved,
         };
     } catch {}
-    return { city, error, loading: false };
+    return { city, data: combinePublished(city), error, loading: false };
   }
 }
 export function useGuide(city: string) {
@@ -45,9 +45,20 @@ export function useGuide(city: string) {
   const [rev, refresh] = useState(0);
   const retry = useCallback(() => refresh((n) => n + 1), []);
   useEffect(() => {
+    const sub = AppState.addEventListener("change", (status) => {
+      if (status === "active") retry();
+    });
+    return () => sub.remove();
+  }, [retry]);
+  useEffect(() => {
     if (!city) return;
     let active = true;
-    set({ city, loading: true });
+    set((prev) => ({
+      city,
+      loading: true,
+      data:
+        prev.city === city && prev.data ? prev.data : combinePublished(city),
+    }));
     const job =
       pending.get(city) ?? fetchGuide(city).finally(() => pending.delete(city));
     pending.set(city, job);
@@ -65,6 +76,6 @@ export function useGuide(city: string) {
         ? state
         : { city, loading: true }),
     retry,
-    example: demo && cities.includes(city),
+    example: false,
   };
 }

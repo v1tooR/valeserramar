@@ -11,7 +11,6 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.valeserraemar.com.br",
-        "EXPO_PUBLIC_GUIA_DEMO": "1",
         "VSM_ANDROID_VARIANT": "test"
       },
       "android": {
@@ -24,7 +23,6 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_GUIA_DEMO": "0",
         "EXPO_PUBLIC_API_URL": "https://api.valeserraemar.com.br"
       }
     }

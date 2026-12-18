@@ -282,17 +282,16 @@ export function EventDetails({ route }: ScreenProps) {
       </Page>
     );
   const start = local(Date.parse(e.start)),
-    end = local(Date.parse(e.end));
+    end = e.end ? local(Date.parse(e.end)) : undefined;
   const date =
     short(start.day) +
     "/" +
     start.day.slice(0, 4) +
     " · " +
-    start.time +
-    " – " +
+    start.time + (end ? " – " +
     (start.day !== end.day ? short(end.day) + " " : "") +
-    end.time;
-  const location = [e.venue, e.address, city].join(", "),
+    end.time : "");
+  const location = [e.venue, e.address, city].filter(Boolean).join(", "),
     title = (example ? "[Demonstração] " : "") + e.title;
   const add = async () => {
     if (Platform.OS !== "web" && requireOptionalNativeModule("ExpoCalendar")) {
@@ -303,7 +302,7 @@ export function EventDetails({ route }: ScreenProps) {
           location,
           notes: e.description,
           startDate: new Date(e.start),
-          endDate: new Date(e.end),
+          ...(e.end ? {endDate:new Date(e.end)} : {}),
         });
         return;
       } catch {}
@@ -356,7 +355,7 @@ export function EventDetails({ route }: ScreenProps) {
       {e.contact && <Text style={s.body}>{e.contact}</Text>}
       {e.link && (
         <Button
-          title="Mais informações"
+          title="Consultar programação original"
           secondary
           onPress={() => openExternal(e.link!)}
         />
@@ -364,7 +363,7 @@ export function EventDetails({ route }: ScreenProps) {
       <Button
         title="Como chegar"
         icon="navigation"
-        onPress={() => directionsToPoint(e)}
+        onPress={() => e.latitude!=null && e.longitude!=null ? directionsToPoint({...e,latitude:e.latitude,longitude:e.longitude}) : openExternal("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(location+", SP"))}
       />
       <Button
         secondary

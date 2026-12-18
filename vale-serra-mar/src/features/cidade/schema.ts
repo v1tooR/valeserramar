@@ -6,6 +6,8 @@ export const categories = [
   "Esporte",
   "Feira",
   "Teatro",
+  "Cinema",
+  "Oficina",
 ] as const;
 const text = z.string().trim().min(1).max(180);
 const description = z.string().trim().min(1).max(3000);
@@ -22,17 +24,17 @@ const event = z
     title: text,
     description,
     start: timestamp,
-    end: timestamp,
+    end: timestamp.optional(),
     venue: text,
-    address: text,
-    ...point,
+    address: text.optional(),
+    latitude:point.latitude.optional(),longitude:point.longitude.optional(),
     category: z.enum(categories),
-    free: z.boolean(),
+    free: z.boolean().optional(),
     image,
     link: image,
     contact: text.optional(),
   })
-  .refine((e) => Date.parse(e.end) > Date.parse(e.start));
+  .refine((e) => !e.end || Date.parse(e.end) > Date.parse(e.start));
 const times = z
   .array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/))
   .max(1440)
@@ -49,7 +51,10 @@ const bus = z.object({
   saturday: times,
   sunday: times,
   stops: z.array(text),
-  fare: z.number().nonnegative(),
+  fare: z.number().nonnegative().optional(),
+  source: image,
+  holidayTable: z.literal("saturday").optional(),
+  notes: z.array(z.record(z.string(),text)).length(3).optional(),
   company: text,
   updated: z.iso.date(),
   holidays: z.array(z.iso.date()).default([]),

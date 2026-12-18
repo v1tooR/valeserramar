@@ -1,14 +1,16 @@
 import React, { useCallback, useState, memo } from "react";
 import { Text, View, ScrollView, FlatList } from "react-native";
-import { Chip, Notice, Page, Field, Row, Section } from "../../components/ui";
+import { Button, Chip, Notice, Page, Field, Row, Section } from "../../components/ui";
 import { styles as s, colors as c } from "../../theme";
 import { useNav, type ScreenProps } from "../../navigation";
 import { money, normalize } from "../../domain/logic";
+import { openExternal } from "../../services/external";
+import { PinhalLink, useBusData } from "./BusBoard";
 import { useGuide } from "../cidade/service";
 import { Status } from "../cidade/shared";
 import { local, short, useNow } from "../cidade/time";
 import type { Line } from "../cidade/schema";
-import { labels, kind, nextDeparture } from "./schedule";
+import { labels, kind, nextDeparture, note } from "./schedule";
 const LineRow = memo(function LineRow({
   line,
   city,
@@ -34,11 +36,12 @@ const LineRow = memo(function LineRow({
 });
 export function Buses({ route }: ScreenProps) {
   const city = route.params?.guideCity ?? "",
-    result = useGuide(city),
-    [regional, set] = useState(false),
+    result = useBusData(useGuide(city)),
+    [mode, set] = useState<boolean>(),
     [search, change] = useState("");
+  const regional = mode ?? (result.lines.length>0 && result.lines.every(l=>l.intercity));
   const lines =
-    result.data?.lines.filter(
+    result.lines.filter(
       (l) =>
         l.intercity === regional &&
         normalize(
@@ -92,10 +95,11 @@ export function Buses({ route }: ScreenProps) {
               returnKeyType="search"
             />
             <Status result={result} />
+            {city==="Santo Antônio do Pinhal" && !result.lines.length && !result.loading && <PinhalLink/>}
           </View>
         }
         ListEmptyComponent={
-          result.data ? (
+          result.lines.length || result.data ? (
             <Notice>
               {search
                 ? "Nenhuma linha encontrada."
@@ -108,7 +112,7 @@ export function Buses({ route }: ScreenProps) {
   );
 }
 export function BusDetails({ route }: ScreenProps) {
-  const { guideCity: city, line, offline, example } = route.params ?? {},
+  const { guideCity: city, line, offline } = route.params ?? {},
     now = useNow();
   const [chosen, set] = useState<keyof typeof labels>();
   if (!line)
@@ -122,16 +126,16 @@ export function BusDetails({ route }: ScreenProps) {
     next = nextDeparture(line, now);
   return (
     <Page title={line.number + " · " + line.name} subtitle={city}>
-      {example && <Notice>Demonstração · Horários e tarifas fictícios</Notice>}
+
       <Text style={s.heading}>
         {line.from} → {line.to}
       </Text>
       <Text style={s.body}>
-        {line.company} · {money(line.fare)}
+        {line.company}{line.fare == null ? "" : " · "+money(line.fare)}
       </Text>
       <Text style={s.muted}>Sentido · {line.direction}</Text>
       <Text style={s.muted}>
-        {offline ? "Cópia salva · " : ""}Atualizado em {short(line.updated)}/
+        {offline ? "Cópia salva · " : ""}{line.source ? "Consultado em" : "Atualizado em"} {short(line.updated)}/
         {line.updated.slice(0, 4)}
       </Text>
       <View style={[s.card, { backgroundColor: c.mint }]}>
@@ -156,7 +160,7 @@ export function BusDetails({ route }: ScreenProps) {
             : "Sem previsão"}
         </Text>
         <Text style={s.muted}>
-          A partir de {line.from} · Horário de Brasília
+          {(next && note(line,next.type,next.time)) || ("A partir de "+line.from)} · Horário de Brasília
         </Text>
       </View>
       <ScrollView
@@ -167,7 +171,7 @@ export function BusDetails({ route }: ScreenProps) {
         {(Object.keys(labels) as (keyof typeof labels)[]).map((t) => (
           <Chip
             key={t}
-            title={labels[t]}
+            title={line.holidayTable==="saturday" ? (t==="saturday"?"Sábado/feriado":t==="sunday"?"Domingo":labels[t]) : labels[t]}
             selected={t === tab}
             onPress={() => set(t)}
           />
@@ -192,7 +196,12 @@ export function BusDetails({ route }: ScreenProps) {
         ))}
         {!line[tab].length && <Notice>Sem partidas neste tipo de dia.</Notice>}
       </View>
-      <Section title="Paradas" />
+      {line[tab].filter(hour=>note(line,tab,hour)).map(hour=><Text key={hour} style={s.muted}>{hour} · {note(line,tab,hour)}</Text>)}
+      {line.source && <>
+        <Text style={s.muted}>Confira variantes, feriados locais e alterações de serviço na fonte oficial.</Text>
+        <Button secondary title="Consultar tabela oficial" icon="external-link" onPress={()=>openExternal(line.source!)}/>
+      </>}
+      {line.stops.length>0 && <><Section title="Paradas" />
       <View style={s.card}>
         {line.stops.length ? (
           line.stops.map((v, i) => (
@@ -203,7 +212,7 @@ export function BusDetails({ route }: ScreenProps) {
         ) : (
           <Text style={s.muted}>Paradas não informadas.</Text>
         )}
-      </View>
+      </View></>}
     </Page>
   );
 }
