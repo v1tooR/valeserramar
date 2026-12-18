@@ -75,7 +75,7 @@ jest.mock("../src/components/Motion", () => {
   );
   return { Tap: Pressable, Entrance: View };
 });
-jest.mock("@expo/vector-icons", () => ({ Feather: () => null }));
+jest.mock("@expo/vector-icons", () => ({ FontAwesome: () => null, Feather: () => null }));
 jest.mock("../src/components/ui", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {

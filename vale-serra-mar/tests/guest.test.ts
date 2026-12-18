@@ -37,7 +37,7 @@ jest.mock(
   "react-native-safe-area-context",
   () => require("react-native-safe-area-context/jest/mock").default,
 );
-jest.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+jest.mock("@expo/vector-icons", () => ({ FontAwesome: () => null, Feather: "Feather" }));
 it("visitante escolhe uma cidade na mesma tela e entra sem conta", async () => {
   await AsyncStorage.clear();
   mockReset.mockClear();

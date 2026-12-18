@@ -9,7 +9,13 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 import { colors as c, styles as s } from "../../theme";
-export function Skeleton({ rows = 2 }: { rows?: number }) {
+export function Skeleton({
+  rows = 2,
+  continuous,
+}: {
+  continuous?: boolean;
+  rows?: number;
+}) {
   const alpha = useSharedValue(1);
   const reduced = useReducedMotion();
   useEffect(() => {
@@ -25,11 +31,24 @@ export function Skeleton({ rows = 2 }: { rows?: number }) {
       accessibilityRole="progressbar"
       accessibilityLabel="Carregando"
       accessibilityState={{ busy: true }}
-      style={[{ gap: 12 }, appearance]}
+      style={[{ gap: continuous ? 0 : 12 }, appearance]}
     >
       {Array.from({ length: rows }, (_, i) => (
-        <View key={i} style={[s.row, s.card]}>
-          <View style={styles.tile} />
+        <View
+          key={i}
+          style={[
+            s.row,
+            continuous
+              ? { paddingHorizontal: 16, minHeight: 96, gap: 12 }
+              : s.card,
+          ]}
+        >
+          <View
+            style={[
+              styles.tile,
+              continuous && { width: 68, height: 68, borderRadius: 34 },
+            ]}
+          />
           <View style={[s.grow, { gap: 10 }]}>
             <View style={[styles.line, { width: "42%" }]} />
             <View style={[styles.line, { width: "86%" }]} />

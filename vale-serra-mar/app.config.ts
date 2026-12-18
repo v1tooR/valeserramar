@@ -12,14 +12,14 @@ const config: ExpoConfig = {
       projectId: "b1199a5a-fb4f-4903-a1e8-c51618547354",
     },
   },
-  version: "0.2.30",
+  version: "0.2.31",
   icon: "./assets/app-icon.png",
   orientation: "portrait",
   userInterfaceStyle: "light",
   scheme: androidTest ? "valeserramar-teste" : "valeserramar",
   android: {
     package: androidTest ? "br.com.valeserraemar.tst" : "br.com.valeserraemar.app",
-    versionCode: 33,
+    versionCode: 34,
     permissions: ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"],
     adaptiveIcon: {
       foregroundImage: "./assets/app-icon-foreground.png",

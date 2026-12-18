@@ -31,7 +31,6 @@ import {
   Icon,
   Notice,
   Page,
-  Row,
   Section,
   Toggle,
   type IconName,
@@ -93,7 +92,8 @@ function HomeCategories() {
   );
 }
 
-const placesPerPage = 6;
+import { PlaceList } from "../features/continuous/PlaceList";
+export { ProfileScreen } from "../features/continuous/Profile";
 
 export function HomeScreen() {
   const { state, update, setCatalogFilters } = useStore();
@@ -101,7 +101,7 @@ export function HomeScreen() {
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState("");
   const [searchEverywhere, setSearchEverywhere] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(placesPerPage);
+
   const [showRecent, setShowRecent] = useState(false);
   const term = query.trim();
   const city = state.city;
@@ -134,7 +134,7 @@ export function HomeScreen() {
 
   function changeQuery(value: string) {
     setQuery(value);
-    setVisibleCount(placesPerPage);
+
     if (!value.trim()) setSearchEverywhere(false);
   }
 
@@ -158,137 +158,134 @@ export function HomeScreen() {
 
   function changeScope(everywhere: boolean) {
     setSearchEverywhere(everywhere);
-    setVisibleCount(placesPerPage);
   }
 
   return (
-    <Page brand tab="Home" keyboardAware onAdvertisePress={startAdvertising}>
-      <View>
-        <Text style={s.eyebrow}>Guia regional · {state.region}</Text>
-        <Text accessibilityRole="header" style={s.title}>
-          Descubra {city}
-        </Text>
-      </View>
-      <View style={homeStyles.searchSection}>
-        <View style={homeStyles.searchBar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Buscar"
-            onPress={() => submitSearch(query)}
-            style={homeStyles.searchButton}
-          >
-            <Icon name="search" size={20} color={c.white} />
-          </Pressable>
-          <TextInput
-            ref={input}
-            accessibilityLabel="Buscar no guia"
-            placeholder="Nome, categoria ou cidade"
-            placeholderTextColor="#586B61"
-            style={homeStyles.searchInput}
-            value={query}
-            onFocus={() => setShowRecent(true)}
-            onChangeText={changeQuery}
-            returnKeyType="search"
-            onSubmitEditing={() => submitSearch(query)}
-          />
-          {!!query && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Limpar busca"
-              style={homeStyles.clearSearch}
-              onPress={() => {
-                changeQuery("");
-                setShowRecent(false);
-              }}
-            >
-              <Icon name="x" size={20} />
-            </Pressable>
-          )}
-        </View>
-        {!term && showRecent && state.recent.length > 0 && (
-          <View style={homeStyles.searchSection}>
-            <Section
-              title="Buscas recentes"
-              action="Limpar"
-              onPress={() => update((saved) => ({ ...saved, recent: [] }))}
-            />
-            <View style={s.wrap}>
-              {state.recent.map((text) => (
-                <Chip
-                  key={text}
-                  title={text}
-                  onPress={() => submitSearch(text)}
-                />
-              ))}
+    <Page
+      brand
+      tab="Home"
+      scroll={false}
+      keyboardAware
+      onAdvertisePress={startAdvertising}
+    >
+      <PlaceList
+        businesses={matches}
+        query={term}
+        city={city}
+        highlights={highlights}
+        header={
+          <View style={{ padding: 16, gap: 16, backgroundColor: c.soft }}>
+            <View>
+              <Text style={s.eyebrow}>Guia regional · {state.region}</Text>
+              <Text accessibilityRole="header" style={s.title}>
+                Descubra {city}
+              </Text>
             </View>
+            <View style={homeStyles.searchSection}>
+              <View style={homeStyles.searchBar}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Buscar"
+                  onPress={() => submitSearch(query)}
+                  style={homeStyles.searchButton}
+                >
+                  <Icon name="search" size={20} color={c.white} />
+                </Pressable>
+                <TextInput
+                  ref={input}
+                  accessibilityLabel="Buscar no guia"
+                  placeholder="Nome, categoria ou cidade"
+                  placeholderTextColor="#586B61"
+                  style={homeStyles.searchInput}
+                  value={query}
+                  onFocus={() => setShowRecent(true)}
+                  onChangeText={changeQuery}
+                  returnKeyType="search"
+                  onSubmitEditing={() => submitSearch(query)}
+                />
+                {!!query && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Limpar busca"
+                    style={homeStyles.clearSearch}
+                    onPress={() => {
+                      changeQuery("");
+                      setShowRecent(false);
+                    }}
+                  >
+                    <Icon name="x" size={20} />
+                  </Pressable>
+                )}
+              </View>
+              {!term && showRecent && state.recent.length > 0 && (
+                <View style={homeStyles.searchSection}>
+                  <Section
+                    title="Buscas recentes"
+                    action="Limpar"
+                    onPress={() =>
+                      update((saved) => ({ ...saved, recent: [] }))
+                    }
+                  />
+                  <View style={s.wrap}>
+                    {state.recent.map((text) => (
+                      <Chip
+                        key={text}
+                        title={text}
+                        onPress={() => submitSearch(text)}
+                      />
+                    ))}
+                  </View>
+                </View>
+              )}
+              {!!term && (
+                <View style={s.wrap}>
+                  <Chip
+                    title={city}
+                    selected={!searchEverywhere}
+                    onPress={() => changeScope(false)}
+                  />
+                  <Chip
+                    title="Todas as cidades"
+                    selected={searchEverywhere}
+                    onPress={() => changeScope(true)}
+                  />
+                </View>
+              )}
+            </View>
+            {term ? (
+              <Text
+                style={s.heading}
+                accessibilityRole="header"
+                accessibilityLiveRegion="polite"
+              >
+                {resultLabel(matches.length)}
+              </Text>
+            ) : (
+              <>
+                <HighlightCarousel
+                  businesses={highlights}
+                  onAdvertise={startAdvertising}
+                />
+                <Section title="Categorias" />
+                <HomeCategories />
+                <Section
+                  title="Na sua cidade"
+                  action="Ver todos"
+                  onPress={() => {
+                    setCatalogFilters({
+                      ...emptyCatalogFilters,
+                      city,
+                      region,
+                      query: "",
+                    });
+                    nav.navigate("Results");
+                  }}
+                />
+              </>
+            )}
           </View>
-        )}
-        {!!term && (
-          <View style={s.wrap}>
-            <Chip
-              title={city}
-              selected={!searchEverywhere}
-              onPress={() => changeScope(false)}
-            />
-            <Chip
-              title="Todas as cidades"
-              selected={searchEverywhere}
-              onPress={() => changeScope(true)}
-            />
-          </View>
-        )}
-      </View>
-      {term ? (
-        <Text
-          style={s.heading}
-          accessibilityRole="header"
-          accessibilityLiveRegion="polite"
-        >
-          {resultLabel(matches.length)}
-        </Text>
-      ) : (
-        <>
-          <HighlightCarousel
-            businesses={highlights}
-            onAdvertise={startAdvertising}
-          />
-          <Section title="Categorias" />
-          <HomeCategories />
-          <Section
-            title="Na sua cidade"
-            action="Ver todos"
-            onPress={() => {
-              setCatalogFilters({
-                ...emptyCatalogFilters,
-                city,
-                region,
-                query: "",
-              });
-              nav.navigate("Results");
-            }}
-          />
-        </>
-      )}
-      <CollectionState
-        empty={matches.length === 0}
-        title={term ? "Nenhum estabelecimento encontrado" : undefined}
-        description={
-          term
-            ? "Tente outro termo ou amplie a busca para todas as cidades."
-            : undefined
         }
       />
-      {matches.slice(0, visibleCount).map((business) => (
-        <BusinessCard key={business.id} business={business} />
-      ))}
-      {matches.length > visibleCount && (
-        <Button
-          secondary
-          title="Mostrar mais lugares"
-          icon="chevron-down"
-          onPress={() => setVisibleCount((count) => count + placesPerPage)}
-        />
-      )}
     </Page>
   );
 }
@@ -618,83 +615,6 @@ export function ResultsScreen({ route }: ScreenProps) {
           }}
         />
       )}
-    </Page>
-  );
-}
-export function ProfileScreen() {
-  const { state } = useStore(),
-    nav = useNav();
-  return (
-    <Page brand tab="Profile">
-      <Text style={s.title}>Perfil</Text>
-      <View style={[s.card, { backgroundColor: c.soft }]}>
-        <Text style={s.heading}>
-          {state.profile?.name || "Olá, visitante!"}
-        </Text>
-        <Text style={s.muted}>Explore livremente · {state.city}</Text>
-        {!state.authenticated && (
-          <View style={s.wrap}>
-            <Button
-              secondary
-              title="Criar conta"
-              icon="user-plus"
-              onPress={() => nav.navigate("Auth", { signupFromProfile: true })}
-            />
-            <Button
-              secondary
-              title="Entrar"
-              icon="log-in"
-              onPress={() => nav.navigate("Auth", { loginFromProfile: true })}
-            />
-          </View>
-        )}
-      </View>
-      <Section title="Minha atividade" />
-      <Row
-        title="Minhas reservas"
-        subtitle={`${state.reservations.length} solicitações`}
-        icon="calendar"
-        onPress={() => nav.navigate("Reservations")}
-      />
-      <Row
-        title="Favoritos"
-        subtitle={`${state.favorites.length} lugares salvos`}
-        icon="heart"
-        onPress={() => nav.navigate("Favorites")}
-      />
-      <Section title="Preferências" />
-      <Row
-        title="Trocar cidade"
-        subtitle={state.city}
-        icon="map-pin"
-        onPress={() => nav.navigate("ChooseCity")}
-      />
-      <Row
-        title="Configurações"
-        subtitle="Dados e gerenciamento da conta"
-        icon="settings"
-        onPress={() => nav.navigate("Settings")}
-      />
-      {state.authenticated && (
-        <>
-          <Row
-            title="Área do anunciante"
-            icon="briefcase"
-            onPress={() => nav.navigate("Dashboard")}
-          />
-          <Row
-            title="Assinatura"
-            subtitle="Ver pagamento e situação do plano"
-            icon="credit-card"
-            onPress={() => nav.navigate("Subscription")}
-          />
-        </>
-      )}
-      <Row
-        title="Ajuda e contato"
-        icon="help-circle"
-        onPress={() => nav.navigate("Help")}
-      />
     </Page>
   );
 }

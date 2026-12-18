@@ -22,7 +22,7 @@ import {
   type TextInputProps,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Feather } from "@expo/vector-icons";
+import { Feather, FontAwesome } from "@expo/vector-icons";
 import { colors as c, styles as s } from "../theme";
 import { BrandMark } from "./BrandMark";
 import {
@@ -68,6 +68,7 @@ export function Button({
   title,
   onPress,
   secondary,
+  inline,
   advertiserAction,
   danger,
   disabled,
@@ -77,6 +78,7 @@ export function Button({
   title: string;
   onPress: () => void;
   secondary?: boolean;
+  inline?: boolean;
   advertiserAction?: boolean;
   danger?: boolean;
   disabled?: boolean;
@@ -91,8 +93,8 @@ export function Button({
       disabled={disabled || loading}
       onPress={onPress}
       style={({ pressed }) => [
-        u.button,
-        secondary && u.secondary,
+        inline ? { justifyContent: "center", minHeight: 44 } : u.button,
+        secondary && !inline && u.secondary,
         advertiserAction && { backgroundColor: c.sun },
         danger && { backgroundColor: c.red },
         { opacity: disabled || loading ? 0.45 : pressed ? 0.75 : 1 },
@@ -288,6 +290,7 @@ export function Section({
   );
 }
 export function Row({
+  continuous,
   title,
   subtitle,
   icon = "chevron-right",
@@ -295,9 +298,39 @@ export function Row({
 }: {
   title: string;
   subtitle?: string;
+  continuous?: boolean;
   icon?: IconName;
   onPress: () => void;
 }) {
+  if (continuous)
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={subtitle ? title + ", " + subtitle : title}
+        onPress={onPress}
+        style={[s.row, { gap: 16, paddingHorizontal: 16 }]}
+      >
+        <Icon name={icon} size={22} />
+        <View
+          style={[
+            s.row,
+            s.grow,
+            {
+              minHeight: subtitle ? 68 : 56,
+              borderBottomWidth: 1,
+              borderColor: c.border,
+              paddingVertical: 8,
+            },
+          ]}
+        >
+          <View style={s.grow}>
+            <Text style={[s.body, { fontWeight: "600" }]}>{title}</Text>
+            {!!subtitle && <Text style={s.muted}>{subtitle}</Text>}
+          </View>
+          <Icon name="chevron-right" size={18} color={c.muted} />
+        </View>
+      </Pressable>
+    );
   return (
     <Pressable
       onPress={onPress}
@@ -510,14 +543,29 @@ export function Tabs({
               borderRadius: 18,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: active === screen ? c.dark : "transparent",
+              backgroundColor:
+                advertiser && active === screen ? c.dark : "transparent",
             }}
           >
-            <Icon
-              name={icon}
-              size={22}
-              color={active === screen ? c.white : c.muted}
-            />
+            {!advertiser && active === screen ? (
+              <FontAwesome
+                name={
+                  screen === "Profile"
+                    ? "user"
+                    : screen === "Map"
+                      ? "map"
+                      : "home"
+                }
+                size={23}
+                color={c.green}
+              />
+            ) : (
+              <Icon
+                name={icon}
+                size={22}
+                color={active === screen ? c.white : c.muted}
+              />
+            )}
           </View>
           <Text
             style={{

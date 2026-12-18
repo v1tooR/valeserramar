@@ -8,16 +8,20 @@ import { businessType } from "../domain/categories";
 import { useNav } from "../navigation";
 import { colors as c, styles as s } from "../theme";
 import { FavoriteButton } from "./FavoriteButton";
+import { PlaceRow, type LineProps } from "../features/continuous/PlaceRow";
 export function BusinessCard({
+  line,
   business: b,
   compact = false,
   distanceLabel,
 }: {
+  line?: Omit<LineProps, "business">;
   business: Business;
   compact?: boolean;
   distanceLabel?: string;
 }) {
   const nav = useNav();
+  if (line) return <PlaceRow business={b} {...line} />;
   const open = isOpen(b);
   return (
     <View style={[s.card, { padding: 12 }, compact && { width: 170 }]}>

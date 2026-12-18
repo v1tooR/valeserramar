@@ -7,9 +7,11 @@ import { colors as c } from "../theme";
 import { Tap } from "./Motion";
 
 export function FavoriteButton({
+  plain,
   business,
   style,
 }: {
+  plain?: boolean;
   business: Pick<Business, "id" | "name">;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -32,12 +34,17 @@ export function FavoriteButton({
             : [...current.favorites, business.id],
         }))
       }
-      style={[styles.button, saved && styles.saved, style]}
+      style={[
+        styles.button,
+        saved && styles.saved,
+        plain && styles.plain,
+        style,
+      ]}
     >
       <FontAwesome
         name={saved ? "heart" : "heart-o"}
         size={19}
-        color={saved ? c.dark : c.green}
+        color={saved ? c.dark : plain ? c.muted : c.green}
       />
     </Tap>
   );
@@ -54,5 +61,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  plain: { borderWidth: 0, backgroundColor: "transparent" },
   saved: { backgroundColor: "#FFF3CD", borderColor: "#FFC107" },
 });

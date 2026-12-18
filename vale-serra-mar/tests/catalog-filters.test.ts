@@ -578,3 +578,37 @@ it("lista os lugares aprovados por distância quando o mapa está sem seleção"
   await act(async () => section.props.onPress());
   expect(businessIds()).toEqual([pizza.id, coast.id, local.id]);
 });
+
+it("filtra na própria lista e abre o negócio sem trocar os filtros de Explorar", async () => {
+  const cafe = { ...local, id: "cafe", name: "Café", segment: "Cafeterias" as const };
+  mockState.businesses = [{ ...local, segment: "Restaurantes" }, cafe];
+  await render(React.createElement(HomeScreen));
+  await act(async () => cityControl("Filtrar por Cafeterias").props.onPress());
+  expect(businessIds()).toEqual(["cafe"]);
+  await act(async () => cityControl("Favoritar Café").props.onPress());
+  expect(mockState.favorites).toContain("cafe");
+  expect(mockNavigate).not.toHaveBeenCalled();
+  await act(async () => cityControl("Ver Café").props.onPress());
+  expect(mockNavigate).toHaveBeenCalledWith("Business", { businessId: "cafe" });
+  expect(mockSetCatalogFilters).not.toHaveBeenCalled();
+  await act(async () => cityControl("Filtrar por Todas").props.onPress());
+  expect(businessIds()).toHaveLength(2);
+});
+
+it("recolhe a atividade e mantém os atalhos de anunciante exclusivos da sessão", async () => {
+  const root = await render(React.createElement(ProfileScreen));
+  const rows = () => root.findAllByType(Row).map(({ props }) => props.title);
+  expect(rows()).toContain("Favoritos");
+  expect(rows()).not.toContain("Assinatura");
+  await act(async () => cityControl("Minha atividade").props.onPress());
+  expect(rows()).not.toContain("Favoritos");
+  expect(rows()).toContain("Trocar cidade");
+  await act(async () => {
+    mockState = { ...mockState, authenticated: true };
+    renderCurrent();
+  });
+  expect(rows()).toContain("Área do anunciante");
+  expect(rows()).toContain("Assinatura");
+  await act(async () => cityControl("Minha atividade").props.onPress());
+  expect(rows()).toContain("Minhas reservas");
+});
