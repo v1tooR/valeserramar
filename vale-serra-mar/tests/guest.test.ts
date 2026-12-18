@@ -187,6 +187,9 @@ it("mantém a cidade na linha da logo com reticências e acesso ao seletor", asy
     });
     expect(StyleSheet.flatten(logo.props.style)).toMatchObject({ width: 44 });
     expect(StyleSheet.flatten(location.props.style)).toMatchObject({
+      minHeight: 44,
+      flexGrow: 1,
+      borderRadius: 20,
       flexShrink: 1,
       minWidth: 0,
     });

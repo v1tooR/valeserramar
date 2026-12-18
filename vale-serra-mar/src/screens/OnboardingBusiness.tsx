@@ -37,7 +37,6 @@ export function AdvertiseScreen() {
   return (
     <Page
       title="Anuncie no guia"
-      onAdvertisePress={showPlans}
       footer={
         <Button
           advertiserAction

@@ -78,7 +78,6 @@ const key = (item: Item) =>
   typeof item === "string" ? item : "place:" + item.id;
 type Props = {
   businesses: Business[];
-  highlights: Business[];
   query: string;
   city: string;
   header: React.ReactElement;
@@ -87,14 +86,12 @@ const Row = memo(
   BusinessCard,
   (prev, next) =>
     prev.business === next.business &&
-    prev.line?.featured === next.line?.featured &&
     prev.line?.offer === next.line?.offer &&
     prev.line?.height === next.line?.height &&
     prev.line?.minute === next.line?.minute,
 );
 export function PlaceList({
   businesses,
-  highlights,
   query,
   city,
   header,
@@ -128,10 +125,6 @@ export function PlaceList({
         ? businesses
         : businesses.filter((b) => b.segment === selected),
     [selected, businesses],
-  );
-  const featured = useMemo(
-    () => new Set(highlights.map((b) => b.id)),
-    [highlights],
   );
   const offers = useMemo(
     () =>
@@ -172,14 +165,13 @@ export function PlaceList({
         <Row
           business={item}
           line={{
-            featured: featured.has(item.id),
             offer: offers.has(item.id),
             height,
             minute,
           }}
         />
       ),
-    [selected, choose, barHeight, featured, offers, height, minute],
+    [selected, choose, barHeight, offers, height, minute],
   );
   return (
     <FlatList

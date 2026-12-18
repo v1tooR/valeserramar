@@ -166,13 +166,11 @@ export function HomeScreen() {
       tab="Home"
       scroll={false}
       keyboardAware
-      onAdvertisePress={startAdvertising}
     >
       <PlaceList
         businesses={matches}
         query={term}
         city={city}
-        highlights={highlights}
         header={
           <View style={{ padding: 16, gap: 16, backgroundColor: c.soft }}>
             <View>

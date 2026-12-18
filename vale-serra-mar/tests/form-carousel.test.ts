@@ -92,51 +92,23 @@ afterEach(async () => {
   mockScreenFocused = true;
 });
 
-it.each([
-  [false, "Advertise"],
-  [true, "BusinessWelcome"],
-])(
-  "mantém Anunciar fora da rolagem e encaminha para a etapa correta (sessão %s)",
-  async (authenticated, screen) => {
-    mockAuthenticated = authenticated;
-    await act(async () => {
-      tree = create(
-        React.createElement(Page, {
-          title: "Mapa",
-          children: "Mapa de empresas",
-        }),
-      );
-    });
-    const shortcut = { accessibilityLabel: "Anunciar um estabelecimento" };
-    const root = tree!.root;
-    expect(root.findByType(ScrollView).findAllByProps(shortcut)).toHaveLength(
-      0,
-    );
-    await act(async () => root.findByProps(shortcut).props.onPress());
-    expect(mockNavigate).toHaveBeenCalledWith(screen);
-  },
-);
-
-it("mantém a etapa atual ao tocar em Anunciar durante o cadastro", async () => {
+it.each([false, true])("não mostra Anunciar no cabeçalho (sessão %s)", async (authenticated) => {
+  mockAuthenticated = authenticated;
   await act(async () => {
-    tree = create(
-      React.createElement(AdvertiserRegistrationContext.Provider, {
-        value: true,
-        children: React.createElement(Page, {
-          title: "Cadastro",
-          children: "Dados",
-        }),
-      }),
-    );
+    tree = create(React.createElement(Page, {title:"Mapa", children:"Mapa de empresas"}));
   });
-  await act(async () =>
-    tree!.root
-      .findByProps({
-        accessibilityLabel: "Anunciar um estabelecimento",
-      })
-      .props.onPress(),
-  );
-  expect(mockScrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+  expect(tree!.root.findAllByProps({ accessibilityLabel: "Anunciar um estabelecimento" })).toHaveLength(0);
+  expect(tree!.root.findAllByProps({ accessibilityLabel: "Voltar" }).length).toBeGreaterThan(0);
+});
+
+it("não mostra o atalho Anunciar durante o cadastro", async () => {
+  await act(async () => {
+    tree = create(React.createElement(AdvertiserRegistrationContext.Provider, {
+      value: true,
+      children: React.createElement(Page, {title:"Cadastro", children:"Dados"}),
+    }));
+  });
+  expect(tree!.root.findAllByProps({ accessibilityLabel: "Anunciar um estabelecimento" })).toHaveLength(0);
   expect(mockNavigate).not.toHaveBeenCalled();
 });
 

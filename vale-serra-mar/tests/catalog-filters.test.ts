@@ -612,3 +612,17 @@ it("recolhe a atividade e mantém os atalhos de anunciante exclusivos da sessão
   await act(async () => cityControl("Minha atividade").props.onPress());
   expect(rows()).toContain("Minhas reservas");
 });
+
+it("mantém o destaque no carrossel e só o coração ao lado do estabelecimento", async () => {
+  const featured: Business = {
+    ...local,
+    photo: "https://example.test/capa.png",
+    highlights: { home: 1, explore: null },
+  };
+  mockState.businesses = [featured];
+  const root = await render(React.createElement(HomeScreen));
+  expect(root.findByType(HighlightCarousel).props.businesses).toEqual([featured]);
+  const row = root.findByType(BusinessCard);
+  expect(row.findAllByProps({ name: "star" })).toHaveLength(0);
+  expect(row.findByType(FontAwesome).props.name).toBe("heart-o");
+});

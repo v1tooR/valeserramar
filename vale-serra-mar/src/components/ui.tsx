@@ -488,11 +488,11 @@ export function BrandHeader({
           style={u.location}
           onPress={() => nav.navigate("ChooseCity")}
         >
-          <Icon name="map-pin" size={13} />
+          <Icon name="map-pin" size={18} />
           <Text numberOfLines={1} ellipsizeMode="tail" style={u.locationText}>
             {state.city || "Escolher cidade"}
           </Text>
-          <Icon name="chevron-down" size={13} />
+          <Icon name="chevron-down" size={18} />
         </Pressable>
       )}
     </View>
@@ -595,7 +595,6 @@ export function Page({
   right,
   scroll = true,
   keyboardAware = false,
-  onAdvertisePress,
 }: {
   children: React.ReactNode;
   title?: string;
@@ -608,11 +607,9 @@ export function Page({
   right?: React.ReactNode;
   scroll?: boolean;
   keyboardAware?: boolean;
-  onAdvertisePress?: () => void;
 }) {
   const nav = useNav(),
-    { state, storageError, loadError, loading, refresh } = useStore();
-  const inRegistration = React.useContext(AdvertiserRegistrationContext);
+    { storageError, loadError, loading, refresh } = useStore();
   const scrollView = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const formHeight = useRef(0);
   const androidForm = keyboardAware && Platform.OS === "android";
@@ -638,16 +635,6 @@ export function Page({
       const offset = top + height + 16 - formHeight.current;
       if (offset > 0) viewport.scrollTo({ y: offset, animated: true });
     });
-  }
-
-  function openAdvertisement() {
-    if (onAdvertisePress) {
-      onAdvertisePress();
-    } else if (inRegistration) {
-      scrollView.current?.scrollTo({ y: 0, animated: false });
-    } else {
-      nav.navigate(state.authenticated ? "BusinessWelcome" : "Advertise");
-    }
   }
 
   return (
@@ -684,24 +671,6 @@ export function Page({
         ) : (
           <View style={s.grow} />
         )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Anunciar um estabelecimento"
-          accessibilityHint={
-            inRegistration && !onAdvertisePress
-              ? "Volta ao início desta etapa"
-              : undefined
-          }
-          onPress={openAdvertisement}
-          style={[u.advertise, inRegistration && u.advertiseCurrent]}
-        >
-          <View style={u.advertiseIcon}>
-            <Icon name="briefcase" size={15} color={c.yellow} />
-          </View>
-          <Text style={u.advertiseLabel} maxFontSizeMultiplier={1.4}>
-            Anunciar
-          </Text>
-        </Pressable>
       </View>
       <KeyboardAvoidingView
         style={{ flex: 1, minHeight: 0 }}
@@ -839,20 +808,22 @@ const u = StyleSheet.create({
     justifyContent: "center",
   },
   location: {
+    flexGrow: 1,
     flexDirection: "row",
-    gap: 3,
+    gap: 8,
     backgroundColor: c.mint,
     borderRadius: 20,
     minHeight: 44,
-    paddingHorizontal: 7,
+    paddingHorizontal: 14,
     paddingVertical: 5,
     flexShrink: 1,
     minWidth: 0,
     alignItems: "center",
   },
   locationText: {
+    flexGrow: 1,
     color: c.green,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: "600",
     flexShrink: 1,
     minWidth: 0,
@@ -871,30 +842,6 @@ const u = StyleSheet.create({
   headerTitleBlock: { flex: 1, minWidth: 0 },
   headerTitle: { color: c.dark, fontSize: 16, fontWeight: "700" },
   headerSubtitle: { color: c.muted, fontSize: 12, marginTop: 2 },
-  advertise: {
-    minHeight: 44,
-    flexShrink: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    paddingLeft: 6,
-    paddingRight: 11,
-    paddingVertical: 5,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#FFC107",
-    backgroundColor: "#FFC107",
-  },
-  advertiseCurrent: { backgroundColor: c.yellow, borderColor: "#EBD6A6" },
-  advertiseIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
-    backgroundColor: c.dark,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  advertiseLabel: { fontSize: 13, color: c.dark, fontWeight: "700" },
   tabs: {
     flexShrink: 0,
     backgroundColor: c.white,

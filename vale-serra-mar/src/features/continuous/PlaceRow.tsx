@@ -1,7 +1,6 @@
 import React, { memo, useCallback, useState } from "react";
 import { Image, StyleSheet, View, Text } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { FontAwesome } from "@expo/vector-icons";
 import type { Business, Photo } from "../../domain/models";
 import { isRestaurant, isOpen } from "../../domain/logic";
 import { businessType } from "../../domain/categories";
@@ -48,14 +47,12 @@ const Portrait = memo(function Portrait({
 });
 export type LineProps = {
   business: Business;
-  featured?: boolean;
   offer?: boolean;
   height: number;
   minute: number;
 };
 export const PlaceRow = memo(function PlaceRow({
   business: b,
-  featured,
   offer,
   height,
 }: LineProps) {
@@ -80,11 +77,6 @@ export const PlaceRow = memo(function PlaceRow({
             photo={b.photo}
             name={b.name}
           />
-          {featured && (
-            <View accessibilityLabel="Em destaque" style={ui.star}>
-              <FontAwesome name="star" size={12} color={c.dark} />
-            </View>
-          )}
         </View>
         <View style={s.grow}>
           <View style={s.row}>
@@ -129,19 +121,6 @@ const ui = StyleSheet.create({
     borderWidth: 1,
     borderColor: c.border,
     backgroundColor: c.soft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  star: {
-    position: "absolute",
-    right: 0,
-    bottom: 0,
-    borderWidth: 2,
-    borderColor: c.white,
-    backgroundColor: c.sun,
-    borderRadius: 12,
-    width: 23,
-    height: 23,
     alignItems: "center",
     justifyContent: "center",
   },
