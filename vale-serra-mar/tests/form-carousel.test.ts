@@ -171,40 +171,44 @@ it("permite escolher a cidade dos destaques numa busca regional", async () => {
   });
 });
 
-it("mostra o anúncio antes dos estabelecimentos e inclui o slide na paginação", async () => {
-  const advertise = jest.fn();
-  const root = await renderCarousel(singleBusiness, advertise);
-  const carousel = root.findByType(ScrollView);
-  const slides = carousel.findAllByProps({ accessibilityRole: "button" });
-  const dots = carouselDots(root);
-  expect(slides.map(({ props }) => props.accessibilityLabel)).toEqual([
-    "Quero anunciar meu negócio",
-    `Abrir ${businesses[0].name}`,
-  ]);
-  expect(dots.map(({ props }) => props.accessibilityLabel)).toEqual([
-    "Mostrar slide 1 de 2",
-    "Mostrar slide 2 de 2",
-  ]);
-  expect(dots[0].props.accessibilityState.selected).toBe(true);
-  await act(async () => slides[0].props.onPress());
-  expect(advertise).toHaveBeenCalledTimes(1);
-  await act(async () => dots[1].props.onPress());
-  expect(mockScrollTo).toHaveBeenLastCalledWith({ x: 320, animated: true });
-  expect(dots[1].props.accessibilityState.selected).toBe(true);
-  expect(dots[0].props.accessibilityState.selected).toBe(false);
-  await act(async () => slides[1].props.onPress());
-  expect(mockNavigate).toHaveBeenCalledWith("Business", {
-    businessId: businesses[0].id,
-  });
-});
-
-it("exibe o anúncio mesmo quando a cidade não tem destaques", async () => {
-  const root = await renderCarousel([], jest.fn());
-  expect(
-    root.findByProps({ accessibilityLabel: "Quero anunciar meu negócio" }),
-  ).toBeDefined();
-  expect(carouselDots(root)).toHaveLength(0);
-});
+it("mostra destaque, indicação e anúncio nessa ordem sem contar as cópias",async()=>{
+ const advertise=jest.fn()
+ const root=await renderCarousel(singleBusiness,advertise)
+ const carousel=root.findByType(ScrollView)
+ const slides=carousel.findAllByProps({accessibilityRole:"button"}).slice(1,-1)
+ expect(slides.map(({props})=>props.accessibilityLabel)).toEqual(["Abrir "+businesses[0].name,"Indicar empresa","Quero anunciar meu negócio"])
+ const dots=carouselDots(root)
+ expect(dots).toHaveLength(3)
+ await act(async()=>dots[1].props.onPress())
+ expect(mockScrollTo).toHaveBeenLastCalledWith({x:640,animated:true})
+ await act(async()=>slides[1].props.onPress())
+ expect(mockNavigate).toHaveBeenCalledWith("Indication")
+ await act(async()=>dots[2].props.onPress())
+ await act(async()=>slides[2].props.onPress())
+ expect(advertise).toHaveBeenCalledTimes(1)
+})
+it("pausa ao tocar e cruza as duas pontas sem rebobinar",async()=>{
+ jest.useFakeTimers()
+ const root=await renderCarousel([],jest.fn())
+ const track=root.findByType(ScrollView)
+ const dots=carouselDots(root)
+ expect(dots).toHaveLength(2)
+ await act(async()=>track.props.onTouchStart())
+ await act(async()=>jest.advanceTimersByTime(5500))
+ expect(mockScrollTo).not.toHaveBeenCalled()
+ await act(async()=>track.props.onTouchEnd())
+ await act(async()=>jest.advanceTimersByTime(5000))
+ expect(mockScrollTo).toHaveBeenLastCalledWith({x:640,animated:true})
+ await act(async()=>jest.advanceTimersByTime(5000))
+ expect(mockScrollTo).toHaveBeenLastCalledWith({x:960,animated:true})
+ const scroll=async(x:number)=>act(async()=>track.props.onScroll({nativeEvent:{contentOffset:{x}}}))
+ await scroll(960)
+ expect(mockScrollTo).toHaveBeenLastCalledWith({x:320,animated:false})
+ expect(dots[0].props.accessibilityState.selected).toBe(true)
+ await scroll(0)
+ expect(mockScrollTo).toHaveBeenLastCalledWith({x:640,animated:false})
+ expect(dots[1].props.accessibilityState.selected).toBe(true)
+})
 
 it("sincroniza a seleção das bolinhas com a rotação automática e o gesto de arrastar", async () => {
   jest.useFakeTimers();
@@ -241,7 +245,7 @@ it("sincroniza a seleção das bolinhas com a rotação automática e o gesto de
   expect(dots[1].props.accessibilityState.selected).toBe(true);
 });
 
-it("distribui os 16 marcadores em três linhas com alvos de 44 px em uma tela estreita", async () => {
+it("distribui os 17 marcadores em três linhas com alvos de 44 px em uma tela estreita", async () => {
   const featured = Array.from({ length: 15 }, (_, index) => ({
     ...businesses[index % businesses.length],
     id: `destaque-${index}`,
@@ -249,7 +253,7 @@ it("distribui os 16 marcadores em três linhas com alvos de 44 px em uma tela es
   const width = 280;
   const root = await renderCarousel(featured, jest.fn(), width);
   const dots = carouselDots(root);
-  expect(dots).toHaveLength(16);
+  expect(dots).toHaveLength(17);
   const targetStyle = StyleSheet.flatten(
     dots[0].props.style({ pressed: false }),
   );
@@ -260,7 +264,7 @@ it("distribui os 16 marcadores em três linhas com alvos de 44 px em uma tela es
   expect(pagination.width).toBeLessThanOrEqual(width);
   await act(async () => dots[15].props.onPress());
   expect(mockScrollTo).toHaveBeenLastCalledWith({
-    x: 15 * width,
+    x: 16 * width,
     animated: false,
   });
   expect(dots[15].props.accessibilityState.selected).toBe(true);

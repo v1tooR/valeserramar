@@ -44,12 +44,16 @@ export function HighlightCarousel({
   const city = groups.has(selectedCity) ? selectedCity : (cities[0]?.[0] ?? "");
   const banners = groups.get(city)?.banners ?? [];
   const slides = banners.map((business) => business.id).join(",");
-  const firstBanner = onAdvertise ? 1 : 0;
-  const count = banners.length + firstBanner;
+  const loop = !!onAdvertise;
+  const count = banners.length + (loop ? 2 : 0);
+  const positions = Array.from(
+    { length: count + (loop ? 2 : 0) },
+    (_, i) => i - (loop ? 1 : 0),
+  );
   const { current, goTo, width, onLayout, scrollProps } = usePagedCarousel(
     count,
     onAdvertise ? `advertise:${slides}` : slides,
-    { interval: autoAdvanceMs },
+    { interval: autoAdvanceMs, loop },
   );
 
   if (!count) return null;
@@ -81,57 +85,88 @@ export function HighlightCarousel({
       <View onLayout={onLayout}>
         {width > 0 && (
           <ScrollView {...scrollProps}>
-            {onAdvertise && (
-              <View
-                style={[styles.slide, { width }]}
-                accessibilityElementsHidden={current !== 0}
-                importantForAccessibility={
-                  current === 0 ? "auto" : "no-hide-descendants"
-                }
-                aria-hidden={current !== 0}
-              >
-                <Tap
-                  accessibilityRole="button"
-                  accessibilityLabel="Quero anunciar meu negócio"
-                  focusable={current === 0}
-                  style={styles.card}
-                  onPress={onAdvertise}
-                >
-                  <View style={styles.surface}>
-                    <View style={styles.letterbox}>
-                      <Image
-                        accessible={false}
-                        source={announcementArtwork}
-                        style={styles.adImage}
-                        resizeMode="cover"
-                        fadeDuration={0}
-                      />
-                      <View pointerEvents="none" style={styles.adShade} />
-                      <View style={styles.adContent}>
-                        <View style={styles.adBrand}>
-                          <Icon name="map-pin" color={c.yellow} size={13} />
-                          <Text style={styles.adLabel}>Vale, Serra e Mar</Text>
+            {positions.map((position) => {
+              const index = (position + count) % count;
+              const active = position === current;
+              const business = banners[index];
+              const referral = index === banners.length;
+              if (!business)
+                return (
+                  <View
+                    key={position}
+                    style={[styles.slide, { width }]}
+                    accessibilityElementsHidden={!active}
+                    importantForAccessibility={
+                      active ? "auto" : "no-hide-descendants"
+                    }
+                    aria-hidden={!active}
+                  >
+                    <Tap
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        referral
+                          ? "Indicar empresa"
+                          : "Quero anunciar meu negócio"
+                      }
+                      focusable={active}
+                      style={styles.card}
+                      onPress={
+                        referral
+                          ? () => nav.navigate("Indication")
+                          : onAdvertise
+                      }
+                    >
+                      <View style={styles.surface}>
+                        <View style={styles.letterbox}>
+                          <Image
+                            accessible={false}
+                            source={
+                              referral
+                                ? require("../../assets/landscape.png")
+                                : announcementArtwork
+                            }
+                            style={styles.adImage}
+                            resizeMode="cover"
+                            fadeDuration={0}
+                          />
+                          <View pointerEvents="none" style={styles.adShade} />
+                          <View style={styles.adContent}>
+                            <View style={styles.adBrand}>
+                              <Icon
+                                name={referral ? "send" : "map-pin"}
+                                color={c.yellow}
+                                size={13}
+                              />
+                              <Text style={styles.adLabel}>
+                                Vale, Serra e Mar
+                              </Text>
+                            </View>
+                            <Text style={styles.adTitle}>
+                              {referral
+                                ? "Que empresa falta aqui?"
+                                : "Seu negócio\nno mapa"}
+                            </Text>
+                          </View>
                         </View>
-                        <Text style={styles.adTitle}>
-                          Seu negócio{"\n"}no mapa
-                        </Text>
+                        <View style={[styles.caption, styles.adCaption]}>
+                          <View style={styles.adAction}>
+                            <Text style={styles.adActionLabel}>
+                              {referral ? "Indicar empresa" : "Quero anunciar"}
+                            </Text>
+                            <Icon
+                              name="arrow-up-right"
+                              color={c.dark}
+                              size={16}
+                            />
+                          </View>
+                        </View>
                       </View>
-                    </View>
-                    <View style={[styles.caption, styles.adCaption]}>
-                      <View style={styles.adAction}>
-                        <Text style={styles.adActionLabel}>Quero anunciar</Text>
-                        <Icon name="arrow-up-right" color={c.dark} size={16} />
-                      </View>
-                    </View>
+                    </Tap>
                   </View>
-                </Tap>
-              </View>
-            )}
-            {banners.map((business, index) => {
-              const active = current === firstBanner + index;
+                );
               return (
                 <View
-                  key={business.id}
+                  key={position + ":" + business.id}
                   style={[styles.slide, { width }]}
                   accessibilityElementsHidden={!active}
                   importantForAccessibility={

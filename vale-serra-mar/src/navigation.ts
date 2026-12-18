@@ -26,6 +26,7 @@ export type ScreenName =
   | "Settings"
   | "DeleteAccount"
   | "Favorites"
+  | "Indication"
   | "Advertise"
   | "Auth"
   | "Activate"

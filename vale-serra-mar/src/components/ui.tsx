@@ -488,11 +488,11 @@ export function BrandHeader({
           style={u.location}
           onPress={() => nav.navigate("ChooseCity")}
         >
-          <Icon name="map-pin" size={18} />
+          <Icon name="map-pin" size={16} />
           <Text numberOfLines={1} ellipsizeMode="tail" style={u.locationText}>
             {state.city || "Escolher cidade"}
           </Text>
-          <Icon name="chevron-down" size={18} />
+          <Icon name="chevron-down" size={16} />
         </Pressable>
       )}
     </View>
@@ -808,20 +808,20 @@ const u = StyleSheet.create({
     justifyContent: "center",
   },
   location: {
-    flexGrow: 1,
+    flexGrow: 0,
     flexDirection: "row",
-    gap: 8,
+    gap: 5,
     backgroundColor: c.mint,
     borderRadius: 20,
     minHeight: 44,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     paddingVertical: 5,
     flexShrink: 1,
     minWidth: 0,
     alignItems: "center",
   },
   locationText: {
-    flexGrow: 1,
+    flexGrow: 0,
     color: c.green,
     fontSize: 14,
     fontWeight: "600",

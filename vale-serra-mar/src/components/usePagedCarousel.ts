@@ -19,6 +19,7 @@ import { useReducedMotion } from "./Motion";
 
 type CarouselOptions = {
   interval?: number;
+  loop?: boolean;
   initialIndex?: number;
   sideInset?: number;
 };
@@ -26,8 +27,14 @@ type CarouselOptions = {
 export function usePagedCarousel(
   count: number,
   contentKey: string,
-  { interval, initialIndex = 0, sideInset = 0 }: CarouselOptions = {},
+  {
+    interval,
+    loop = false,
+    initialIndex = 0,
+    sideInset = 0,
+  }: CarouselOptions = {},
 ) {
+  const offset = loop && count > 1 ? 1 : 0;
   const focused = useIsFocused();
   const reducedMotion = useReducedMotion();
   const track = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -37,25 +44,32 @@ export function usePagedCarousel(
   const end = Math.max(0, count - 1);
   const first = Math.max(0, Math.min(initialIndex, end));
   const [index, setIndex] = useState(first);
+  const [touching, touch] = useState(false);
   const [dragging, setDragging] = useState(false);
   const current = Math.max(0, Math.min(index, end));
 
   useEffect(() => {
     setIndex(first);
+    touch(false);
     setDragging(false);
-    track.current?.scrollTo({ x: first * width, animated: false });
-  }, [contentKey, first, width]);
+    track.current?.scrollTo({ x: (first + offset) * width, animated: false });
+  }, [contentKey, first, width, offset]);
 
   const goTo = useCallback(
     (next: number) => {
       if (!width || next < 0 || next >= count || next === current) return;
+      const wrap = offset && current === end && next === 0 && !reducedMotion;
+      const back =
+        offset && current === 0 && next === end && count > 2 && !reducedMotion;
       track.current?.scrollTo({
-        x: next * width,
-        animated: !reducedMotion && Math.abs(next - current) === 1,
+        x: (wrap ? count + 1 : back ? 0 : next + offset) * width,
+        animated:
+          !reducedMotion &&
+          (!!wrap || !!back || Math.abs(next - current) === 1),
       });
       setIndex(next);
     },
-    [count, current, reducedMotion, width],
+    [count, current, reducedMotion, width, offset, end],
   );
 
   useEffect(() => {
@@ -64,6 +78,7 @@ export function usePagedCarousel(
       !focused ||
       reducedMotion ||
       dragging ||
+      touching ||
       count < 2 ||
       !width
     )
@@ -75,12 +90,32 @@ export function usePagedCarousel(
     count,
     current,
     dragging,
+    touching,
     focused,
     goTo,
     interval,
     reducedMotion,
     width,
   ]);
+
+  function sync(x: number, settle: boolean) {
+    if (!width || !count) return;
+    const page = Math.round(x / width);
+    if (!offset) {
+      setIndex(Math.max(0, Math.min(end, page)));
+      return;
+    }
+    const logical = (page - 1 + count) % count;
+    setIndex(logical);
+    // Rebase on the identical real slide only when the edge copy fills the viewport.
+    if (
+      settle &&
+      (page === 0 || page === count + 1) &&
+      Math.abs(x - page * width) < 1
+    ) {
+      track.current?.scrollTo({ x: (logical + 1) * width, animated: false });
+    }
+  }
 
   // RN Web snaps the wrapped children using CSS. The inset keeps each card centered.
   const pagination: ScrollViewProps = inset
@@ -114,15 +149,25 @@ export function usePagedCarousel(
       showsHorizontalScrollIndicator: false,
       scrollEventThrottle: 32,
       onScrollBeginDrag: () => setDragging(true),
-      onScrollEndDrag: () => setDragging(false),
+      onScrollEndDrag: (event?: NativeSyntheticEvent<NativeScrollEvent>) => {
+        setDragging(false);
+        touch(false);
+        if (offset && event) sync(event.nativeEvent.contentOffset.x, true);
+      },
+      ...(offset
+        ? {
+            contentOffset: { x: width, y: 0 },
+            onTouchStart: () => touch(true),
+            onTouchEnd: () => touch(false),
+            onTouchCancel: () => touch(false),
+            onMomentumScrollEnd: ({
+              nativeEvent,
+            }: NativeSyntheticEvent<NativeScrollEvent>) =>
+              sync(nativeEvent.contentOffset.x, true),
+          }
+        : {}),
       onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-        if (!width) return;
-        setIndex(
-          Math.max(
-            0,
-            Math.min(end, Math.round(nativeEvent.contentOffset.x / width)),
-          ),
-        );
+        sync(nativeEvent.contentOffset.x, !dragging);
       },
     },
   };
