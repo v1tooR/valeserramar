@@ -1,3 +1,4 @@
+import { GuideHero } from "../features/guide/GuideHero";
 import React, { useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { errorMessage } from "../api/client";
@@ -132,9 +133,7 @@ export function ManageOffersScreen({ route }: ScreenProps) {
       }
     >
       <View style={{ gap: 8 }}>
-        <Text accessibilityRole="header" style={s.title}>
-          Criar oferta
-        </Text>
+        <GuideHero label="Área do anunciante" title="Ofertas do negócio" />
         <Text style={s.muted}>
           Selecione os produtos e informe o preço promocional de cada item. Uma
           nova oferta substitui a anterior dos produtos selecionados.

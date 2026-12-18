@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { Skeleton } from "../features/feedback/Skeleton";
+import { connectionMessage } from "../features/feedback/status";
+import { View } from "react-native";
 import { errorMessage } from "../api/client";
 import { Button, Notice } from "./ui";
 export function useRemote<T>(fetcher: () => Promise<T>, deps: unknown[]) {
@@ -38,10 +40,10 @@ export function RemoteStatus({
 }) {
   return (
     <View style={{ gap: 12 }}>
-      {resource.loading && <ActivityIndicator color="#1D6B54" />}
+      {resource.loading && <Skeleton />}
       {!!resource.error && (
         <>
-          <Notice tone="amber">{resource.error}</Notice>
+          <Notice tone="amber">{connectionMessage(resource.error)}</Notice>
           <Button
             secondary
             title="Tentar novamente"

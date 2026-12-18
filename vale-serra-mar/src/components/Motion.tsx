@@ -3,12 +3,18 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  Animated,
   Platform,
   Pressable,
   type PressableProps,
   type ViewProps,
 } from "react-native";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  cancelAnimation,
+  useReducedMotion as usePreference,
+} from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { errorMessage } from "../api/client";
 export function useReducedMotion() {
@@ -35,8 +41,11 @@ export function Tap({
   disabled,
   ...props
 }: PressableProps) {
-  const scale = useRef(new Animated.Value(1)).current;
-  const reduced = useReducedMotion();
+  const scale = useSharedValue(1);
+  const animation = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+  const reduced = usePreference();
   const [busy, setBusy] = useState(false);
   const [pressed, setPressed] = useState(false);
   const lock = useRef(false);
@@ -45,17 +54,13 @@ export function Tap({
     mounted.current = true;
     return () => {
       mounted.current = false;
-      scale.stopAnimation();
+      cancelAnimation(scale);
     };
   }, [scale]);
   const animate = (toValue: number) => {
-    if (!reduced)
-      Animated.spring(scale, {
-        toValue,
-        speed: 32,
-        bounciness: 4,
-        useNativeDriver: Platform.OS !== "web",
-      }).start();
+    scale.value = reduced
+      ? 1
+      : withTiming(toValue, { duration: toValue === 1 ? 155 : 90 });
   };
   return (
     <AnimatedPressable
@@ -67,9 +72,10 @@ export function Tap({
         busy,
       }}
       style={[
+        { minWidth: 44, minHeight: 44 },
         typeof style === "function" ? style({ pressed }) : style,
+        animation,
         {
-          transform: [{ scale }],
           opacity: disabled ? 0.45 : pressed ? 0.82 : 1,
         },
       ]}
@@ -110,7 +116,7 @@ export function Tap({
           {typeof children === "function" ? children(state) : children}
           {busy && (
             <ActivityIndicator
-              color="#1D6B54"
+              color="#06382F"
               style={{
                 position: "absolute",
                 right: 8,
@@ -126,40 +132,18 @@ export function Tap({
   );
 }
 export function Entrance({ children, style, ...props }: ViewProps) {
-  const reduced = useReducedMotion();
-  const value = useRef(new Animated.Value(1)).current;
+  const reduced = usePreference();
+  const value = useSharedValue(reduced ? 1 : 0);
   useEffect(() => {
-    if (reduced) {
-      value.setValue(1);
-      return;
-    }
-    value.setValue(0);
-    const animation = Animated.timing(value, {
-      toValue: 1,
-      duration: 280,
-      useNativeDriver: Platform.OS !== "web",
-    });
-    animation.start();
-    return () => animation.stop();
+    value.value = reduced ? 1 : withTiming(1, { duration: 210 });
+    return () => cancelAnimation(value);
   }, [reduced, value]);
+  const transition = useAnimatedStyle(() => ({
+    opacity: value.value,
+    transform: [{ translateY: 6 * (1 - value.value) }],
+  }));
   return (
-    <Animated.View
-      {...props}
-      style={[
-        style,
-        {
-          opacity: value,
-          transform: [
-            {
-              translateY: value.interpolate({
-                inputRange: [0, 1],
-                outputRange: [10, 0],
-              }),
-            },
-          ],
-        },
-      ]}
-    >
+    <Animated.View {...props} style={[style, transition]}>
       {children}
     </Animated.View>
   );

@@ -2,11 +2,25 @@ import { CollectionState } from "../components/CollectionState";
 import { Alert } from "../components/Dialogs";
 import { Tap as Pressable } from "../components/Motion";
 import React, { useCallback, useMemo, useState } from "react";
-import { Image, Linking, Platform, Share, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import {
+  ScrollView,
+  Image,
+  Linking,
+  Platform,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { FontAwesome } from "@expo/vector-icons";
 import { photoSource } from "../assets";
 import { FavoriteButton } from "../components/FavoriteButton";
-import { BusinessPhotos, PhotoViewer, businessPhotos } from "../components/BusinessPhotos";
+import {
+  BusinessPhotos,
+  PhotoViewer,
+  businessPhotos,
+} from "../components/BusinessPhotos";
 import { LodgingBookingSection } from "../components/LodgingBookingSection";
 import { ProductPrice } from "../components/ProductPrice";
 import { useStore } from "../store";
@@ -22,7 +36,12 @@ import {
 import { businessType } from "../domain/categories";
 import type { Business } from "../domain/models";
 import { catalogFiltersFor } from "../domain/catalog";
-import { contact, directions, directionsToPoint, openExternal } from "../services/external";
+import {
+  contact,
+  directions,
+  directionsToPoint,
+  openExternal,
+} from "../services/external";
 import { colors as c, styles as s } from "../theme";
 import {
   Badge,
@@ -52,7 +71,10 @@ import {
   type PublicPlaceGroup,
 } from "../maps/publicPlaces";
 import { PublicPlacesList } from "../components/PublicPlacesList";
-import { DeviceLocation, type LocationResult } from "../components/DeviceLocation";
+import {
+  DeviceLocation,
+  type LocationResult,
+} from "../components/DeviceLocation";
 
 const kilometers = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const mapLayers = {
@@ -71,36 +93,49 @@ export function MapScreen() {
   const filters = useMemo(() => catalogFiltersFor(state), [state]);
   const { city, region, query } = filters;
   const located = useMemo(
-    () => locatedBusinesses(filterBusinesses(state.businesses, filters, query, region)),
+    () =>
+      locatedBusinesses(
+        filterBusinesses(state.businesses, filters, query, region),
+      ),
     [filters, query, region, state.businesses],
   );
   const places = useMemo(() => publicPlacesFor(city, region), [city, region]);
   const groups = useMemo(() => {
-    const available = new Set(places.map(({ category }) => publicPlaceTypes[category].group));
+    const available = new Set(
+      places.map(({ category }) => publicPlaceTypes[category].group),
+    );
     return placeGroupKeys.filter((key) => available.has(key));
   }, [places]);
   const [layer, setLayer] = useState<MapLayer>("all");
   const [publicGroup, setPublicGroup] = useState<PublicPlaceGroup>();
   const [selection, setSelection] = useState<MapSelection>();
-  const activeGroup = publicGroup && groups.includes(publicGroup) ? publicGroup : undefined;
+  const activeGroup =
+    publicGroup && groups.includes(publicGroup) ? publicGroup : undefined;
   const businesses = layer === "public" ? emptyMapList : located;
   const publicPlaces = useMemo(() => {
     if (layer === "business") return emptyMapList;
     if (layer !== "public" || !activeGroup) return places;
-    return places.filter(({ category }) => publicPlaceTypes[category].group === activeGroup);
+    return places.filter(
+      ({ category }) => publicPlaceTypes[category].group === activeGroup,
+    );
   }, [activeGroup, layer, places]);
-  const selected = selection?.kind === "business"
-    ? businesses.find((b) => b.id === selection.id)
-    : undefined;
-  const selectedPlace = selection?.kind === "public"
-    ? publicPlaces.find((place) => place.id === selection.id)
-    : undefined;
+  const selected =
+    selection?.kind === "business"
+      ? businesses.find((b) => b.id === selection.id)
+      : undefined;
+  const selectedPlace =
+    selection?.kind === "public"
+      ? publicPlaces.find((place) => place.id === selection.id)
+      : undefined;
   const total = businesses.length + publicPlaces.length;
   const [position, setPosition] = useState<Coordinates>();
   const [locating, setLocating] = useState(false);
-  const [locationError, setLocationError] = useState<"permission" | "unavailable">();
+  const [locationError, setLocationError] = useState<
+    "permission" | "unavailable"
+  >();
   const nearby = useMemo(
-    () => position ? nearbyBusinesses(state.businesses, position).slice(0, 6) : [],
+    () =>
+      position ? nearbyBusinesses(state.businesses, position).slice(0, 6) : [],
     [position, state.businesses],
   );
   const finishLocation = useCallback((result: LocationResult) => {
@@ -133,9 +168,26 @@ export function MapScreen() {
       title="Mapa do guia"
       subtitle={city || region || "Todas as regiões"}
       tab="Map"
-      right={<IconButton icon="map-pin" label="Trocar cidade" onPress={() => nav.navigate("ChooseCity")} />}
+      right={
+        <IconButton
+          icon="map-pin"
+          label="Trocar cidade"
+          onPress={() => nav.navigate("ChooseCity")}
+        />
+      }
     >
-      <View style={s.wrap}>
+      <View
+        style={[
+          s.row,
+          {
+            backgroundColor: c.white,
+            borderRadius: 24,
+            padding: 4,
+            gap: 4,
+            flexWrap: "wrap",
+          },
+        ]}
+      >
         {(Object.keys(mapLayers) as MapLayer[]).map((key) => (
           <Chip
             key={key}
@@ -146,8 +198,17 @@ export function MapScreen() {
         ))}
       </View>
       {layer === "public" && groups.length > 0 && (
-        <View style={s.wrap}>
-          <Chip title="Todas as categorias" selected={!activeGroup} onPress={() => changePublicGroup()} />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityLabel="Categorias de locais públicos"
+          contentContainerStyle={{ gap: 8 }}
+        >
+          <Chip
+            title="Todas as categorias"
+            selected={!activeGroup}
+            onPress={() => changePublicGroup()}
+          />
           {groups.map((group) => (
             <Chip
               key={group}
@@ -156,10 +217,13 @@ export function MapScreen() {
               onPress={() => changePublicGroup(group)}
             />
           ))}
-        </View>
+        </ScrollView>
       )}
       <View
-        style={[mapStyles.viewport, { height: Math.max(230, Math.min(400, height * 0.42)) }]}
+        style={[
+          mapStyles.viewport,
+          { height: Math.max(230, Math.min(480, height * 0.48)) },
+        ]}
       >
         <BusinessMap
           businesses={businesses}
@@ -172,25 +236,39 @@ export function MapScreen() {
       <View style={s.wrap}>
         {businesses.length > 0 && (
           <View style={mapStyles.legendItem}>
-            <View style={[mapStyles.legendPin, { backgroundColor: businessPinColor }]} />
+            <View
+              style={[
+                mapStyles.legendPin,
+                { backgroundColor: businessPinColor },
+              ]}
+            />
             <Text style={s.muted}>Negócios</Text>
           </View>
         )}
         {publicPlaces.length > 0 && (
           <View style={mapStyles.legendItem}>
-            <View style={[mapStyles.legendPin, { backgroundColor: publicPinColor, borderRadius: 3 }]} />
+            <View
+              style={[
+                mapStyles.legendPin,
+                { backgroundColor: publicPinColor, borderRadius: 3 },
+              ]}
+            />
             <Text style={s.muted}>Locais públicos</Text>
           </View>
         )}
       </View>
       <View style={s.between}>
-        <Text style={s.heading}>
+        <Text accessibilityLiveRegion="polite" style={[s.heading, s.grow]}>
           {total === 1 ? "1 lugar no mapa" : `${total} lugares no mapa`}
         </Text>
-        {layer !== "public" && <Chip title="Ver negócios" onPress={() => nav.navigate("Results")} />}
+        {layer !== "public" && (
+          <Chip title="Ver negócios" onPress={() => nav.navigate("Results")} />
+        )}
       </View>
       {layer === "public" ? (
-        total === 0 && <Notice>Nenhum local público mapeado nesta seleção.</Notice>
+        total === 0 && (
+          <Notice>Nenhum local público mapeado nesta seleção.</Notice>
+        )
       ) : (
         <CollectionState
           empty={!total}
@@ -199,7 +277,11 @@ export function MapScreen() {
       )}
       {locating && <DeviceLocation onResult={finishLocation} />}
       {(selected || selectedPlace) && (
-        <Section title="Local selecionado" action="Limpar seleção" onPress={() => setSelection(undefined)} />
+        <Section
+          title="Local selecionado"
+          action="Limpar seleção"
+          onPress={() => setSelection(undefined)}
+        />
       )}
       {selected && (
         <>
@@ -214,8 +296,15 @@ export function MapScreen() {
       {selectedPlace && (
         <View style={[s.card, mapStyles.placeCard]}>
           <Text style={s.heading}>{selectedPlace.name}</Text>
-          <Text style={s.muted}>{publicPlaceTypes[selectedPlace.category].label} · {selectedPlace.city}</Text>
-          <Button title="Como chegar" icon="navigation" onPress={() => directionsToPoint(selectedPlace)} />
+          <Text style={s.muted}>
+            {publicPlaceTypes[selectedPlace.category].label} ·{" "}
+            {selectedPlace.city}
+          </Text>
+          <Button
+            title="Como chegar"
+            icon="navigation"
+            onPress={() => directionsToPoint(selectedPlace)}
+          />
         </View>
       )}
       {layer === "public" && publicPlaces.length > 0 && (
@@ -226,14 +315,24 @@ export function MapScreen() {
           onSelect={({ id }) => setSelection({ kind: "public", id })}
         />
       )}
-      {layer === "all" && !selected && !selectedPlace && publicPlaces.length > 0 && (
-        <Section title="Locais públicos" action="Ver lista" onPress={() => changeLayer("public")} />
-      )}
+      {layer === "all" &&
+        !selected &&
+        !selectedPlace &&
+        publicPlaces.length > 0 && (
+          <Section
+            title="Locais públicos"
+            action="Ver lista"
+            onPress={() => changeLayer("public")}
+          />
+        )}
       {!selected && !selectedPlace && layer !== "public" && (
         <>
           <Section title="Perto de você" />
           {!position && !locationError && (
-            <Text style={s.muted}>Use sua localização para encontrar os estabelecimentos mais próximos.</Text>
+            <Text style={s.muted}>
+              Use sua localização para encontrar os estabelecimentos mais
+              próximos.
+            </Text>
           )}
           {!!locationError && (
             <Notice tone="amber">
@@ -245,25 +344,38 @@ export function MapScreen() {
             </Notice>
           )}
           {locationError === "permission" && Platform.OS !== "web" && (
-            <Button secondary title="Abrir configurações" icon="settings" onPress={() => Linking.openSettings()} />
+            <Button
+              secondary
+              title="Abrir configurações"
+              icon="settings"
+              onPress={() => Linking.openSettings()}
+            />
           )}
           <Button
             secondary
-            title={position ? "Atualizar localização" : "Usar minha localização"}
+            title={
+              position ? "Atualizar localização" : "Usar minha localização"
+            }
             icon="navigation"
             loading={locating}
             onPress={locate}
           />
           {!!position && (
             <Text style={s.muted}>
-              {nearby.length ? "Distâncias aproximadas em linha reta." : "Nenhum estabelecimento do guia tem coordenadas cadastradas."}
+              {nearby.length
+                ? "Distâncias aproximadas em linha reta."
+                : "Nenhum estabelecimento do guia tem coordenadas cadastradas."}
             </Text>
           )}
           {nearby.map(({ business, distance }) => (
             <BusinessCard
               key={business.id}
               business={business}
-              distanceLabel={distance < 0.1 ? "Menos de 0,1 km" : `${kilometers.format(distance)} km`}
+              distanceLabel={
+                distance < 0.1
+                  ? "Menos de 0,1 km"
+                  : `${kilometers.format(distance)} km`
+              }
             />
           ))}
         </>
@@ -274,13 +386,21 @@ export function MapScreen() {
 
 const mapStyles = StyleSheet.create({
   viewport: { borderRadius: 24, overflow: "hidden", backgroundColor: c.mint },
-  legendItem: { flexDirection: "row", alignItems: "center", gap: 6, marginRight: 8 },
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginRight: 8,
+  },
   legendPin: { width: 11, height: 11, borderRadius: 6 },
   placeCard: { gap: 8 },
 });
 
 function hasBanner(business: Business) {
-  return business.segment !== "Hospedagem" && Boolean(business.highlights?.home || business.highlights?.explore);
+  return (
+    business.segment !== "Hospedagem" &&
+    Boolean(business.highlights?.home || business.highlights?.explore)
+  );
 }
 
 export function BusinessScreen({ route }: ScreenProps) {
@@ -306,20 +426,34 @@ export function BusinessScreen({ route }: ScreenProps) {
     ? "Olá! Encontrei a hospedagem no Vale, Serra e Mar. Gostaria de consultar disponibilidade e valores."
     : undefined;
   const { cnpj, email } = b.publicInfo ?? {};
-  const infoTitle = b.lodgingType === "Pousadas"
-    ? "Informações da pousada"
-    : "Informações do estabelecimento";
+  const infoTitle =
+    b.lodgingType === "Pousadas"
+      ? "Informações da pousada"
+      : "Informações do estabelecimento";
   const checkTimes = hotel && !lodgingDetails && !!b.checkIn && !!b.checkOut;
   const showHours = !hotel || b.hours.some((hour) => hour.open);
-  const address = [b.address, b.number, b.district, b.city && `${b.city} - SP`, b.cep && `CEP ${b.cep}`]
+  const address = [
+    b.address,
+    b.number,
+    b.district,
+    b.city && `${b.city} - SP`,
+    b.cep && `CEP ${b.cep}`,
+  ]
     .filter(Boolean)
     .join(", ");
-  const offers = b.status === "Aprovado"
-    ? state.products.filter((product) => product.businessId === b.id && activeOffer(product))
-    : [];
+  const offers =
+    b.status === "Aprovado"
+      ? state.products.filter(
+          (product) => product.businessId === b.id && activeOffer(product),
+        )
+      : [];
   const photos = businessPhotos(b);
   const openPhoto = (photoIndex: number) =>
-    nav.navigate("Gallery", { businessId: b.id, photoIndex, preview: route.params?.preview });
+    nav.navigate("Gallery", {
+      businessId: b.id,
+      photoIndex,
+      preview: route.params?.preview,
+    });
   return (
     <Page
       title={b.name}
@@ -370,8 +504,15 @@ export function BusinessScreen({ route }: ScreenProps) {
       {route.params?.preview && (
         <Notice>Prévia do seu anúncio. Publicação depende da aprovação.</Notice>
       )}
-      {photos.length > 0 && <BusinessPhotos key={b.id} photos={photos} onOpen={openPhoto} changeCover={!hasBanner(b)} />}
-      <View style={s.between}>
+      {photos.length > 0 && (
+        <BusinessPhotos
+          key={b.id}
+          photos={photos}
+          onOpen={openPhoto}
+          changeCover={!hasBanner(b)}
+        />
+      )}
+      <View style={[s.card, s.row]}>
         {hotel && !!b.logo && (
           <Image
             source={photoSource(b.logo)}
@@ -399,27 +540,43 @@ export function BusinessScreen({ route }: ScreenProps) {
             <IconButton
               icon="info"
               label={infoTitle}
-              onPress={() => Alert.alert(
-                infoTitle,
-                [
-                  cnpj && `CNPJ\n${cnpj.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, "$1.$2.$3/$4-$5")}`,
-                  email && `E-mail\n${email}`,
-                ].filter(Boolean).join("\n\n"),
-                [
-                  { text: "Fechar", style: "cancel" },
-                  ...(email ? [{
-                    text: "Enviar e-mail",
-                    onPress: () => openExternal(`mailto:${encodeURIComponent(email).replace("%40", "@")}`),
-                  }] : []),
-                ],
-              )}
+              onPress={() =>
+                Alert.alert(
+                  infoTitle,
+                  [
+                    cnpj &&
+                      `CNPJ\n${cnpj.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, "$1.$2.$3/$4-$5")}`,
+                    email && `E-mail\n${email}`,
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n"),
+                  [
+                    { text: "Fechar", style: "cancel" },
+                    ...(email
+                      ? [
+                          {
+                            text: "Enviar e-mail",
+                            onPress: () =>
+                              openExternal(
+                                `mailto:${encodeURIComponent(email).replace("%40", "@")}`,
+                              ),
+                          },
+                        ]
+                      : []),
+                  ],
+                )
+              }
             />
           )}
           <FavoriteButton business={b} />
         </View>
       </View>
-      {checkTimes && <Badge text={`Check-in ${b.checkIn} · Check-out ${b.checkOut}`} />}
-      {!hotel && <Badge text={isOpen(b) ? "Aberto agora" : "Confira os horários"} />}
+      {checkTimes && (
+        <Badge text={`Check-in ${b.checkIn} · Check-out ${b.checkOut}`} />
+      )}
+      {!hotel && (
+        <Badge text={isOpen(b) ? "Aberto agora" : "Confira os horários"} />
+      )}
       {restaurant && !reservationsAvailable && (
         <Notice tone="amber">
           Este estabelecimento não disponibiliza reservas de mesa pelo app.
@@ -448,21 +605,23 @@ export function BusinessScreen({ route }: ScreenProps) {
               action: () => openPhoto(0),
             },
           ] as const
-        ).filter(({ title }) => title !== "Fotos" || photos.length > 0).map((item) => (
-          <Pressable
-            key={item.title}
-            accessibilityRole="button"
-            onPress={item.action}
-            style={styles.contactButton}
-          >
-            {item.icon === "whatsapp" ? (
-              <FontAwesome name="whatsapp" size={26} color={c.green} />
-            ) : (
-              <Icon name={item.icon} size={24} />
-            )}
-            <Text style={styles.contactLabel}>{item.title}</Text>
-          </Pressable>
-        ))}
+        )
+          .filter(({ title }) => title !== "Fotos" || photos.length > 0)
+          .map((item) => (
+            <Pressable
+              key={item.title}
+              accessibilityRole="button"
+              onPress={item.action}
+              style={styles.contactButton}
+            >
+              {item.icon === "whatsapp" ? (
+                <FontAwesome name="whatsapp" size={26} color={c.green} />
+              ) : (
+                <Icon name={item.icon} size={24} />
+              )}
+              <Text style={styles.contactLabel}>{item.title}</Text>
+            </Pressable>
+          ))}
       </View>
       {lodgingDetails && (
         <LodgingBookingSection business={b} details={lodgingDetails} />
@@ -487,10 +646,14 @@ export function BusinessScreen({ route }: ScreenProps) {
                 }
               }}
             >
-              {!!product.photo && <Image source={photoSource(product.photo)} style={s.thumb} />}
+              {!!product.photo && (
+                <Image source={photoSource(product.photo)} style={s.thumb} />
+              )}
               <View style={[s.grow, { gap: 4 }]}>
                 <Text style={s.heading}>{product.name}</Text>
-                {!!product.description && <Text style={s.muted}>{product.description}</Text>}
+                {!!product.description && (
+                  <Text style={s.muted}>{product.description}</Text>
+                )}
                 <ProductPrice product={product} />
               </View>
               <Icon name={restaurant ? "chevron-right" : "message-circle"} />
@@ -504,7 +667,9 @@ export function BusinessScreen({ route }: ScreenProps) {
         <>
           <Section title={hotel ? "Comodidades" : "Serviços"} />
           <View style={s.wrap}>
-            {b.amenities.map((a) => <Badge key={a} text={a} />)}
+            {b.amenities.map((a) => (
+              <Badge key={a} text={a} />
+            ))}
           </View>
         </>
       )}
@@ -578,7 +743,11 @@ export function BusinessScreen({ route }: ScreenProps) {
 export function GalleryScreen({ route }: ScreenProps) {
   const { state } = useStore();
   const b = state.businesses.find((b) => b.id === route.params?.businessId);
-  if (!b || (b.status !== "Aprovado" && !(route.params?.preview && state.authenticated && b.owner))) {
+  if (
+    !b ||
+    (b.status !== "Aprovado" &&
+      !(route.params?.preview && state.authenticated && b.owner))
+  ) {
     return (
       <Page title="Fotos">
         <Notice>Este estabelecimento não está disponível.</Notice>
@@ -607,18 +776,23 @@ export function GalleryScreen({ route }: ScreenProps) {
 const styles = StyleSheet.create({
   contactActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   contactButton: {
-    flexBasis: "22%",
+    flexBasis: 68,
     flexGrow: 1,
-    minHeight: 70,
+    minHeight: 76,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 4,
     paddingVertical: 10,
     borderRadius: 14,
-    backgroundColor: c.soft,
+    backgroundColor: c.white,
     borderWidth: 1,
     borderColor: c.border,
     gap: 6,
   },
-  contactLabel: { color: c.dark, fontSize: 12, fontWeight: "600", textAlign: "center" },
+  contactLabel: {
+    color: c.dark,
+    fontSize: 12,
+    fontWeight: "600",
+    textAlign: "center",
+  },
 });

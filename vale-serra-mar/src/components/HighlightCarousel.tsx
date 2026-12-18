@@ -19,7 +19,7 @@ import { Chip, Icon, Section } from "./ui";
 import { usePagedCarousel } from "./usePagedCarousel";
 
 const autoAdvanceMs = 5000;
-const dotTargetWidth = 24;
+const dotTargetWidth = 44;
 const announcementArtwork: ImageSourcePropType = require("../../assets/inicio-anuncie.jpg");
 
 export function HighlightCarousel({
@@ -38,8 +38,10 @@ export function HighlightCarousel({
     if (group) group.banners.push(business);
     else groups.set(key, { label: business.city, banners: [business] });
   }
-  const cities = [...groups].sort(([, a], [, b]) => compareNames(a.label, b.label));
-  const city = groups.has(selectedCity) ? selectedCity : cities[0]?.[0] ?? "";
+  const cities = [...groups].sort(([, a], [, b]) =>
+    compareNames(a.label, b.label),
+  );
+  const city = groups.has(selectedCity) ? selectedCity : (cities[0]?.[0] ?? "");
   const banners = groups.get(city)?.banners ?? [];
   const slides = banners.map((business) => business.id).join(",");
   const firstBanner = onAdvertise ? 1 : 0;
@@ -110,7 +112,9 @@ export function HighlightCarousel({
                           <Icon name="map-pin" color={c.yellow} size={13} />
                           <Text style={styles.adLabel}>Vale, Serra e Mar</Text>
                         </View>
-                        <Text style={styles.adTitle}>Seu negócio{"\n"}no mapa</Text>
+                        <Text style={styles.adTitle}>
+                          Seu negócio{"\n"}no mapa
+                        </Text>
                       </View>
                     </View>
                     <View style={[styles.caption, styles.adCaption]}>
@@ -130,7 +134,9 @@ export function HighlightCarousel({
                   key={business.id}
                   style={[styles.slide, { width }]}
                   accessibilityElementsHidden={!active}
-                  importantForAccessibility={active ? "auto" : "no-hide-descendants"}
+                  importantForAccessibility={
+                    active ? "auto" : "no-hide-descendants"
+                  }
                   aria-hidden={!active}
                 >
                   <Tap
@@ -143,7 +149,10 @@ export function HighlightCarousel({
                     }
                   >
                     <View style={styles.surface}>
-                      <BannerImage key={business.photo} photo={business.photo} />
+                      <BannerImage
+                        key={business.photo}
+                        photo={business.photo}
+                      />
                       <View style={styles.caption}>
                         <Text style={s.heading} numberOfLines={2}>
                           {business.name}
@@ -233,7 +242,7 @@ const styles = StyleSheet.create({
   },
   adShade: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(8, 36, 29, 0.26)",
+    backgroundColor: "rgba(6, 56, 47, 0.48)",
   },
   adBrand: { flexDirection: "row", alignItems: "center", gap: 5 },
   adLabel: {
@@ -260,13 +269,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  adCaption: { alignItems: "flex-start" },
+  adCaption: { alignItems: "stretch", backgroundColor: c.dark },
   adAction: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: "#F7CD70",
+    backgroundColor: "#FFC107",
+    justifyContent: "space-between",
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
@@ -288,7 +298,7 @@ const styles = StyleSheet.create({
   },
   dotTarget: {
     width: dotTargetWidth,
-    height: 36,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -300,10 +310,10 @@ const styles = StyleSheet.create({
     backgroundColor: c.muted,
   },
   activeDot: {
-    width: 16,
-    height: 16,
+    width: 24,
+    height: 10,
     borderRadius: 8,
-    borderWidth: 3,
+    borderWidth: 0,
     borderColor: c.mint,
     backgroundColor: c.green,
   },

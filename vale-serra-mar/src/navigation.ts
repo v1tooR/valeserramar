@@ -60,6 +60,7 @@ export type Params =
       advertiserPlanId?: AdvertiserPlanId;
       advertiserPlanSelection?: AdvertiserPlanSelection;
       accountSubscription?: boolean;
+      loginFromProfile?: boolean;
       signupFromProfile?: boolean;
       authFromSettings?: boolean;
     }

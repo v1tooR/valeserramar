@@ -1,6 +1,6 @@
 import { Tap as Pressable } from "./Motion";
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { Text, View, ScrollView } from "react-native";
 import { dateKey, parseDate } from "../domain/logic";
 import { colors as c, styles as s } from "../theme";
 import { IconButton } from "./ui";
@@ -52,61 +52,71 @@ export function Calendar({
           />
         </View>
       </View>
-      <View style={{ flexDirection: "row" }}>
-        {["D", "S", "T", "Q", "Q", "S", "S"].map((d, i) => (
-          <Text
-            key={i}
-            style={[s.muted, { width: "14.2857%", textAlign: "center" }]}
-          >
-            {d}
-          </Text>
-        ))}
-      </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-        {slots.map((day, i) => {
-          if (day < 1)
-            return <View key={i} style={{ width: "14.2857%", height: 44 }} />;
-          const value = dateKey(
-              new Date(month.getFullYear(), month.getMonth(), day),
-            ),
-            disabled = !pastAllowed && value < dateKey(new Date());
-          const selected = value === start || value === end,
-            range = end && value > start && value < end;
-          return (
-            <Pressable
-              key={i}
-              accessibilityRole="button"
-              accessibilityLabel={value}
-              accessibilityState={{ selected, disabled }}
-              disabled={disabled}
-              onPress={() => onSelect(value)}
-              style={{ width: "14.2857%", height: 44, padding: 2 }}
-            >
-              <View
-                style={{
-                  flex: 1,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: 10,
-                  backgroundColor: selected
-                    ? c.green
-                    : range
-                      ? c.mint
-                      : c.white,
-                }}
+      <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}>
+        <View style={{ flexGrow: 1, minWidth: 308 }}>
+          <View style={{ flexDirection: "row" }}>
+            {["D", "S", "T", "Q", "Q", "S", "S"].map((d, i) => (
+              <Text
+                key={i}
+                style={[s.muted, { width: "14.2857%", textAlign: "center" }]}
               >
-                <Text
-                  style={{
-                    color: disabled ? "#CFD8D2" : selected ? c.white : c.dark,
-                  }}
+                {d}
+              </Text>
+            ))}
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+            {slots.map((day, i) => {
+              if (day < 1)
+                return (
+                  <View key={i} style={{ width: "14.2857%", height: 44 }} />
+                );
+              const value = dateKey(
+                  new Date(month.getFullYear(), month.getMonth(), day),
+                ),
+                disabled = !pastAllowed && value < dateKey(new Date());
+              const selected = value === start || value === end,
+                range = end && value > start && value < end;
+              return (
+                <Pressable
+                  key={i}
+                  accessibilityRole="button"
+                  accessibilityLabel={value}
+                  accessibilityState={{ selected, disabled }}
+                  disabled={disabled}
+                  onPress={() => onSelect(value)}
+                  style={{ width: "14.2857%", height: 44, padding: 2 }}
                 >
-                  {day}
-                </Text>
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
+                  <View
+                    style={{
+                      flex: 1,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderRadius: 10,
+                      backgroundColor: selected
+                        ? c.green
+                        : range
+                          ? c.mint
+                          : c.white,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: disabled
+                          ? "#CFD8D2"
+                          : selected
+                            ? c.white
+                            : c.dark,
+                      }}
+                    >
+                      {day}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </ScrollView>
     </View>
   );
 }

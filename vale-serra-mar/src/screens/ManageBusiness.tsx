@@ -93,6 +93,11 @@ export function ManageMenuScreen({ route }: ScreenProps) {
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState("Todas");
   const products = state.products.filter((p) => p.businessId === businessId);
+  const visible = products.filter(
+    (p) =>
+      (category === "Todas" || p.category === category) &&
+      p.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   const categories = ["Todas", ...new Set(products.map((p) => p.category))];
   return (
     <Page
@@ -117,40 +122,39 @@ export function ManageMenuScreen({ route }: ScreenProps) {
           />
         ))}
       </View>
-      {products
-        .filter(
-          (p) =>
-            p.name.toLowerCase().includes(query.toLowerCase()) &&
-            (category === "Todas" || p.category === category),
-        )
-        .map((p) => (
-          <View key={p.id} style={s.card}>
-            <View style={s.row}>
-              <Image
-                source={photoSource(p.photo)}
-                style={{ width: 68, height: 68, borderRadius: 12 }}
-              />
-              <View style={s.grow}>
-                <Text style={s.heading}>{p.name}</Text>
-                <Text style={s.label}>
-                  {money(p.price)} · {p.category}
-                </Text>
-              </View>
-              <IconButton
-                icon="edit-2"
-                label={`Editar ${p.name}`}
-                onPress={() =>
-                  nav.navigate("EditProduct", { businessId, productId: p.id })
-                }
-              />
+      {products.length > 0 && visible.length === 0 && (
+        <Notice>Nenhum item encontrado. Tente outra categoria ou busca.</Notice>
+      )}
+      {visible.map((p) => (
+        <View key={p.id} style={s.card}>
+          <View style={s.row}>
+            <Image
+              source={photoSource(p.photo)}
+              style={{ width: 68, height: 68, borderRadius: 12 }}
+            />
+            <View style={s.grow}>
+              <Text style={s.heading}>{p.name}</Text>
+              <Text style={s.label}>
+                {money(p.price)} · {p.category}
+              </Text>
             </View>
-            <Toggle
-              title={restaurant ? "Disponível no cardápio" : "Disponível para ofertas"}
-              value={p.available}
-              onChange={(available) => saveProduct({ ...p, available })}
+            <IconButton
+              icon="edit-2"
+              label={`Editar ${p.name}`}
+              onPress={() =>
+                nav.navigate("EditProduct", { businessId, productId: p.id })
+              }
             />
           </View>
-        ))}
+          <Toggle
+            title={
+              restaurant ? "Disponível no cardápio" : "Disponível para ofertas"
+            }
+            value={p.available}
+            onChange={(available) => saveProduct({ ...p, available })}
+          />
+        </View>
+      ))}
       {products.length === 0 && (
         <Notice>
           Adicione seu primeiro produto. A categoria é definida ao cadastrar
@@ -214,7 +218,9 @@ export function EditProductScreen({ route }: ScreenProps) {
             onPress={() =>
               Alert.alert(
                 "Excluir produto?",
-                restaurant ? "O produto será removido do cardápio." : "O produto será removido do anúncio.",
+                restaurant
+                  ? "O produto será removido do cardápio."
+                  : "O produto será removido do anúncio.",
                 [
                   { text: "Cancelar", style: "cancel" },
                   {
@@ -275,7 +281,9 @@ export function EditProductScreen({ route }: ScreenProps) {
         multiline
       />
       <Toggle
-        title={restaurant ? "Disponível no cardápio" : "Disponível para ofertas"}
+        title={
+          restaurant ? "Disponível no cardápio" : "Disponível para ofertas"
+        }
         value={draft.available}
         onChange={(available) => setDraft((d) => ({ ...d, available }))}
       />
@@ -378,11 +386,7 @@ export function ManageRoomsScreen({ route }: ScreenProps) {
       ))}
       {!b.rooms.length && <Notice>Cadastre sua primeira acomodação.</Notice>}
       <Section title="Horários da estadia" />
-      <TimeField
-        label="Check-in"
-        value={checkIn}
-        onChangeText={setCheckIn}
-      />
+      <TimeField label="Check-in" value={checkIn} onChangeText={setCheckIn} />
       <TimeField
         label="Check-out"
         value={checkOut}

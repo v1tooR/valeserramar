@@ -1,6 +1,15 @@
+import { GuideHero } from "../features/guide/GuideHero";
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Button, Chip, Icon, Notice, Page, Row, Toggle } from "../components/ui";
+import {
+  Button,
+  Chip,
+  Icon,
+  Notice,
+  Page,
+  Row,
+  Toggle,
+} from "../components/ui";
 import {
   advertiserHighlights,
   advertiserPlans,
@@ -32,7 +41,8 @@ export function AdvertiserPlansScreen() {
           Anuncie seu negócio no guia
         </Text>
         <Text style={styles.heroCopy}>
-          Escolha um plano e confirme o pagamento para cadastrar seu estabelecimento.
+          Escolha um plano e confirme o pagamento para cadastrar seu
+          estabelecimento.
         </Text>
       </View>
       {Object.values(advertiserPlans).map((plan) => (
@@ -72,8 +82,13 @@ export function AdvertiserPlansScreen() {
         </View>
       ))}
       {state.authenticated && (
-        <Row title="Acompanhar assinatura" icon="credit-card"
-          onPress={() => nav.navigate("Subscription", { accountSubscription: true })} />
+        <Row
+          title="Acompanhar assinatura"
+          icon="credit-card"
+          onPress={() =>
+            nav.navigate("Subscription", { accountSubscription: true })
+          }
+        />
       )}
     </Page>
   );
@@ -143,8 +158,11 @@ export function startBusinessRegistration(
   selection: AdvertiserPlanSelection,
   phone = state.profile?.phone || "",
 ) {
-  const existing = state.businesses.find((b) =>
-    b.owner && b.id.startsWith("draft-") && b.draftPlan?.planId === selection.planId
+  const existing = state.businesses.find(
+    (b) =>
+      b.owner &&
+      b.id.startsWith("draft-") &&
+      b.draftPlan?.planId === selection.planId,
   );
   const draft = existing ?? emptyBusiness(`draft-${uid()}`);
   const business = {
@@ -213,7 +231,10 @@ export function BusinessPlanReviewScreen({ route }: ScreenProps) {
       nav.navigate("Auth", { advertiserPlanSelection: selection });
       return;
     }
-    nav.navigate("Subscription", { accountSubscription: true, advertiserPlanSelection: selection });
+    nav.navigate("Subscription", {
+      accountSubscription: true,
+      advertiserPlanSelection: selection,
+    });
   }
 
   return (
@@ -221,6 +242,7 @@ export function BusinessPlanReviewScreen({ route }: ScreenProps) {
       title="Plano e destaques"
       footer={
         <Button
+          advertiserAction
           title={`Assinar plano ${plan.label.toLowerCase()}`}
           icon="arrow-right"
           onPress={subscribe}
@@ -228,9 +250,7 @@ export function BusinessPlanReviewScreen({ route }: ScreenProps) {
       }
     >
       <View style={styles.intro}>
-        <Text accessibilityRole="header" style={s.title}>
-          Destaques opcionais
-        </Text>
+        <GuideHero label={plan.label} title="Destaques opcionais" />
         <Text style={s.muted}>
           Escolha onde destacar seu anúncio e por qual período.
         </Text>
@@ -289,8 +309,8 @@ export function BusinessPlanReviewScreen({ route }: ScreenProps) {
       </View>
       <AdvertiserPlanTotals selection={selection} />
       <Notice tone="blue">
-        O pagamento no Asaas inclui o plano. O cadastro é liberado após a confirmação.
-        Os destaques são tratados separadamente pelo painel.
+        O pagamento no Asaas inclui o plano. O cadastro é liberado após a
+        confirmação. Os destaques são tratados separadamente pelo painel.
       </Notice>
     </Page>
   );

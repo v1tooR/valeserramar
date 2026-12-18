@@ -1,3 +1,4 @@
+import { GuideHero } from "../features/guide/GuideHero";
 import { DateField, PhoneField, TimeField } from "../components/FormFields";
 import { Alert } from "../components/Dialogs";
 import { errorMessage } from "../api/client";
@@ -134,11 +135,7 @@ export function BookingScreen({ route }: ScreenProps) {
         }}
       />
       {!hotel && (
-        <TimeField
-          label="Horário"
-          value={time}
-          onChangeText={setTime}
-        />
+        <TimeField label="Horário" value={time} onChangeText={setTime} />
       )}
       <Stepper
         label={hotel ? "Adultos" : "Pessoas"}
@@ -333,7 +330,7 @@ export function ReservationsScreen() {
   );
   return (
     <Page brand tab="Profile">
-      <Text style={s.title}>Minhas reservas</Text>
+      <GuideHero label="Minha atividade" title="Minhas reservas" />
       <View style={s.wrap}>
         {["Todas", "Pendente", "Confirmada", "Recusada", "Cancelada"].map(
           (name) => (

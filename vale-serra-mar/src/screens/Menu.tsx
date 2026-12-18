@@ -7,7 +7,13 @@ import { photoSource } from "../assets";
 import { ProductPrice } from "../components/ProductPrice";
 import { useStore, uid } from "../store";
 import { useNav, type ScreenProps } from "../navigation";
-import { cartTotal, money, orderMessage, productPrice, validateCart } from "../domain/logic";
+import {
+  cartTotal,
+  money,
+  orderMessage,
+  productPrice,
+  validateCart,
+} from "../domain/logic";
 import { contact } from "../services/external";
 import { colors as c, styles as s } from "../theme";
 import {
@@ -30,6 +36,11 @@ export function MenuScreen({ route }: ScreenProps) {
   const [query, setQuery] = useState("");
   const products = state.products.filter((p) => p.businessId === id),
     categories = ["Todas", ...new Set(products.map((p) => p.category))];
+  const visible = products.filter(
+    (p) =>
+      (category === "Todas" || p.category === category) &&
+      p.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   return (
     <Page
       title="Cardápio"
@@ -64,55 +75,53 @@ export function MenuScreen({ route }: ScreenProps) {
           />
         ))}
       </View>
-      {products
-        .filter(
-          (p) =>
-            (category === "Todas" || p.category === category) &&
-            p.name.toLowerCase().includes(query.toLowerCase()),
-        )
-        .map((p) => (
-          <Pressable
-            key={p.id}
-            accessibilityRole="button"
-            disabled={!p.available}
-            onPress={() => nav.navigate("Product", { productId: p.id })}
-            style={[
-              s.between,
-              {
-                paddingVertical: 12,
-                borderBottomWidth: 1,
-                borderColor: c.border,
-                opacity: p.available ? 1 : 0.5,
-              },
-            ]}
-          >
-            <View style={s.grow}>
-              <Text style={s.heading}>{p.name}</Text>
-              <Text style={s.muted}>{p.description}</Text>
-              <View style={{ marginTop: 8 }}>
-                <ProductPrice product={p} />
-              </View>
-              {!p.available && (
-                <Text style={{ color: c.red }}>Indisponível no momento</Text>
-              )}
+      {products.length > 0 && visible.length === 0 && (
+        <Notice>Nenhum item encontrado. Tente outra categoria ou busca.</Notice>
+      )}
+      {visible.map((p) => (
+        <Pressable
+          key={p.id}
+          accessibilityRole="button"
+          disabled={!p.available}
+          onPress={() => nav.navigate("Product", { productId: p.id })}
+          style={[
+            s.card,
+            s.between,
+            {
+              paddingVertical: 12,
+              borderBottomWidth: 1,
+              borderColor: c.border,
+              opacity: p.available ? 1 : 0.5,
+            },
+          ]}
+        >
+          <View style={s.grow}>
+            <Text style={s.heading}>{p.name}</Text>
+            <Text style={s.muted}>{p.description}</Text>
+            <View style={{ marginTop: 8 }}>
+              <ProductPrice product={p} />
             </View>
-            <View>
-              <Image source={photoSource(p.photo)} style={s.thumb} />
-              <View
-                style={{
-                  position: "absolute",
-                  right: 0,
-                  bottom: -5,
-                  borderRadius: 20,
-                  backgroundColor: c.white,
-                  padding: 6,
-                }}
-              >
-                <Icon name="plus" size={18} />
-              </View>
+            {!p.available && (
+              <Text style={{ color: c.red }}>Indisponível no momento</Text>
+            )}
+          </View>
+          <View>
+            <Image source={photoSource(p.photo)} style={s.thumb} />
+            <View
+              style={{
+                position: "absolute",
+                right: 0,
+                bottom: -5,
+                borderRadius: 20,
+                backgroundColor: c.white,
+                padding: 6,
+              }}
+            >
+              <Icon name="plus" size={18} />
             </View>
-          </Pressable>
-        ))}
+          </View>
+        </Pressable>
+      ))}
       {products.length === 0 && (
         <Notice>O estabelecimento ainda está preparando o cardápio.</Notice>
       )}

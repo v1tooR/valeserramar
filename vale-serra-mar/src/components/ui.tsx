@@ -1,3 +1,5 @@
+import { Skeleton } from "../features/feedback/Skeleton";
+import { connectionMessage } from "../features/feedback/status";
 import { Alert } from "./Dialogs";
 import { errorMessage } from "../api/client";
 import { Tap as Pressable } from "./Motion";
@@ -66,6 +68,7 @@ export function Button({
   title,
   onPress,
   secondary,
+  advertiserAction,
   danger,
   disabled,
   icon,
@@ -74,6 +77,7 @@ export function Button({
   title: string;
   onPress: () => void;
   secondary?: boolean;
+  advertiserAction?: boolean;
   danger?: boolean;
   disabled?: boolean;
   icon?: IconName;
@@ -89,6 +93,7 @@ export function Button({
       style={({ pressed }) => [
         u.button,
         secondary && u.secondary,
+        advertiserAction && { backgroundColor: c.sun },
         danger && { backgroundColor: c.red },
         { opacity: disabled || loading ? 0.45 : pressed ? 0.75 : 1 },
       ]}
@@ -98,11 +103,15 @@ export function Button({
       ) : (
         <>
           {icon && (
-            <Icon name={icon} size={18} color={secondary ? c.green : c.white} />
+            <Icon
+              name={icon}
+              size={18}
+              color={advertiserAction ? c.dark : secondary ? c.green : c.white}
+            />
           )}
           <Text
             style={{
-              color: secondary ? c.green : c.white,
+              color: advertiserAction ? c.dark : secondary ? c.green : c.white,
               fontSize: 15,
               fontWeight: "700",
               textAlign: "center",
@@ -160,7 +169,7 @@ export function Field({
   const input = (
     <TextInput
       accessibilityLabel={label}
-      placeholderTextColor="#8B9890"
+      placeholderTextColor="#475F59"
       {...props}
       style={[
         s.field,
@@ -185,7 +194,9 @@ export function Field({
             <Icon name={action.icon} size={20} />
           </Pressable>
         </View>
-      ) : input}
+      ) : (
+        input
+      )}
       {error && <Text style={{ color: c.red }}>{error}</Text>}
     </View>
   );
@@ -208,7 +219,7 @@ export function Notice({
             : tone === "blue"
               ? c.blue
               : tone === "red"
-                ? "#FDEBE8"
+                ? "#FFF3CD"
                 : c.mint,
       }}
     >
@@ -230,7 +241,7 @@ export function Badge({ text }: { text: string }) {
     <View
       style={{
         alignSelf: "flex-start",
-        backgroundColor: bad ? "#FDEBE8" : pending ? c.yellow : c.mint,
+        backgroundColor: bad ? "#FFF3CD" : pending ? c.yellow : c.mint,
         paddingHorizontal: 9,
         paddingVertical: 4,
         borderRadius: 20,
@@ -238,7 +249,7 @@ export function Badge({ text }: { text: string }) {
     >
       <Text
         style={{
-          fontSize: 11,
+          fontSize: 12,
           color: bad ? c.red : pending ? c.amber : c.green,
           fontWeight: "600",
         }}
@@ -259,9 +270,15 @@ export function Section({
 }) {
   return (
     <View style={s.between}>
-      <Text style={s.heading}>{title}</Text>
+      <Text accessibilityRole="header" style={[s.heading, { flexShrink: 1 }]}>
+        {title}
+      </Text>
       {action && (
-        <Pressable accessibilityRole="button" onPress={onPress} hitSlop={10}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onPress}
+          style={{ justifyContent: "center" }}
+        >
           <Text style={{ color: c.green, fontSize: 12, fontWeight: "600" }}>
             {action}
           </Text>
@@ -286,7 +303,7 @@ export function Row({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
-      style={[s.card, s.row]}
+      style={[s.card, s.row, { padding: 12, gap: 12 }]}
     >
       <View style={u.smallIcon}>
         <Icon name={icon} size={18} />
@@ -384,8 +401,15 @@ function HomeHeaderMark() {
   const handoff = useContext(SplashHandoffContext);
   const flying = handoff?.flying;
   const laidOut = handoff?.headerLaidOut;
-  const visibility = useAnimatedStyle(() => ({ opacity: flying?.get() ? 0 : 1 }));
-  useEffect(() => () => { laidOut?.set(false); }, [laidOut]);
+  const visibility = useAnimatedStyle(() => ({
+    opacity: flying?.get() ? 0 : 1,
+  }));
+  useEffect(
+    () => () => {
+      laidOut?.set(false);
+    },
+    [laidOut],
+  );
   return (
     <Animated.View
       ref={handoff?.headerMark}
@@ -473,31 +497,37 @@ export function Tabs({
           accessibilityLabel={title}
           accessibilityState={{ selected: active === screen }}
           onPress={() =>
-            nav.dispatch(CommonActions.navigate({ name: screen, pop: screen === "Home" }))
+            nav.dispatch(
+              CommonActions.navigate({ name: screen, pop: screen === "Home" }),
+            )
           }
           style={u.tab}
         >
-          <Icon
-            name={icon}
-            size={22}
-            color={active === screen ? c.green : c.muted}
-          />
+          <View
+            style={{
+              width: 54,
+              height: 32,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: active === screen ? c.dark : "transparent",
+            }}
+          >
+            <Icon
+              name={icon}
+              size={22}
+              color={active === screen ? c.white : c.muted}
+            />
+          </View>
           <Text
             style={{
-              fontSize: 11,
+              fontSize: 12,
               color: active === screen ? c.green : c.muted,
               fontWeight: active === screen ? "700" : "400",
             }}
           >
             {title}
           </Text>
-          <View
-            style={{
-              width: 34,
-              height: 2,
-              backgroundColor: active === screen ? c.green : "transparent",
-            }}
-          />
         </Pressable>
       ))}
     </SafeAreaView>
@@ -533,7 +563,7 @@ export function Page({
   onAdvertisePress?: () => void;
 }) {
   const nav = useNav(),
-    { state, storageError, loading, refresh } = useStore();
+    { state, storageError, loadError, loading, refresh } = useStore();
   const inRegistration = React.useContext(AdvertiserRegistrationContext);
   const scrollView = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const formHeight = useRef(0);
@@ -633,7 +663,7 @@ export function Page({
         {scroll ? (
           <ScrollView
             ref={scrollView}
-            style={{ flex: 1, minHeight: 0 }}
+            style={{ flex: 1, minHeight: 0, backgroundColor: c.soft }}
             automaticallyAdjustKeyboardInsets={iosForm}
             onLayout={androidForm ? onFormLayout : undefined}
             refreshControl={
@@ -648,7 +678,36 @@ export function Page({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ flexGrow: 1 }}
           >
-            <Entrance style={{ padding: 20, gap: 20 }}>{children}</Entrance>
+            <Entrance
+              style={{
+                padding: 16,
+                gap: 16,
+                width: "100%",
+                maxWidth: 680,
+                alignSelf: "center",
+              }}
+            >
+              {loading && tab !== "Home" && tab !== "Map" && (
+                <Skeleton rows={1} />
+              )}
+              {!!loadError && (
+                <View style={[s.card, s.row, { backgroundColor: c.yellow }]}>
+                  <Icon name="alert-circle" color={c.amber} />
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={[s.body, s.grow]}
+                  >
+                    {connectionMessage(loadError)}
+                  </Text>
+                  <IconButton
+                    icon="refresh-cw"
+                    label="Tentar novamente"
+                    onPress={refresh}
+                  />
+                </View>
+              )}
+              {children}
+            </Entrance>
           </ScrollView>
         ) : (
           <View style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
@@ -664,7 +723,7 @@ export function Page({
 const u = StyleSheet.create({
   button: {
     minHeight: 52,
-    borderRadius: 13,
+    borderRadius: 16,
     backgroundColor: c.green,
     padding: 14,
     flexDirection: "row",
@@ -678,6 +737,8 @@ const u = StyleSheet.create({
     borderColor: c.border,
   },
   chip: {
+    minHeight: 44,
+    justifyContent: "center",
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 24,
@@ -697,8 +758,8 @@ const u = StyleSheet.create({
     borderRadius: 12,
   },
   iconButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 22,
@@ -707,8 +768,8 @@ const u = StyleSheet.create({
     backgroundColor: c.white,
   },
   smallIcon: {
-    width: 34,
-    height: 34,
+    width: 42,
+    height: 42,
     borderRadius: 10,
     backgroundColor: c.mint,
     alignItems: "center",
@@ -734,7 +795,7 @@ const u = StyleSheet.create({
     gap: 3,
     backgroundColor: c.mint,
     borderRadius: 20,
-    minHeight: 30,
+    minHeight: 44,
     paddingHorizontal: 7,
     paddingVertical: 5,
     flexShrink: 1,
@@ -773,8 +834,8 @@ const u = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E7B955",
-    backgroundColor: "#F9D780",
+    borderColor: "#FFC107",
+    backgroundColor: "#FFC107",
   },
   advertiseCurrent: { backgroundColor: c.yellow, borderColor: "#EBD6A6" },
   advertiseIcon: {
@@ -794,11 +855,11 @@ const u = StyleSheet.create({
     flexDirection: "row",
     borderTopWidth: 1,
     borderColor: c.border,
-    paddingTop: 9,
+    paddingTop: 6,
   },
   tab: {
     flex: 1,
-    minHeight: Platform.OS === "android" ? 50 : 58,
+    minHeight: 58,
     alignItems: "center",
     gap: 4,
   },

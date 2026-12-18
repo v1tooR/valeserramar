@@ -20,7 +20,7 @@ export function BusinessCard({
   const nav = useNav();
   const open = isOpen(b);
   return (
-    <View style={[s.card, { padding: 10 }, compact && { width: 170 }]}>
+    <View style={[s.card, { padding: 12 }, compact && { width: 170 }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Ver ${b.name}`}
@@ -38,12 +38,12 @@ export function BusinessCard({
           <Text style={s.eyebrow}>{businessType(b).label}</Text>
           <Text style={[s.body, { fontWeight: "700" }]}>{b.name}</Text>
           <Text style={s.muted}>
-            {b.district} · {b.city}
+            {[b.district, b.city].filter(Boolean).join(" · ")}
           </Text>
           {!!distanceLabel && (
             <Text style={[s.label, { color: c.green }]}>{distanceLabel}</Text>
           )}
-          <Text style={{ fontSize: 11, color: open ? c.green : c.amber }}>
+          <Text style={{ fontSize: 12, color: open ? c.green : c.amber }}>
             {open ? "● Aberto agora" : "● Confira os horários"}
             {isRestaurant(b.segment) ? " · Cardápio" : ""}
           </Text>

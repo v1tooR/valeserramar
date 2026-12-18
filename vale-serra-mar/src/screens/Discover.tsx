@@ -42,16 +42,16 @@ const categoryStyles: Record<
   ExploreCategory,
   { icon: IconName; color: string; accent: string }
 > = {
-  Alimentação: { icon: "coffee", color: c.peach, accent: "#884321" },
-  Comércio: { icon: "shopping-bag", color: c.blue, accent: "#265981" },
+  Alimentação: { icon: "coffee", color: c.peach, accent: c.dark },
+  Comércio: { icon: "shopping-bag", color: c.blue, accent: c.dark },
   "Estética e Beleza": {
     icon: "scissors",
-    color: "#F3E8F7",
-    accent: "#69417D",
+    color: c.mint,
+    accent: c.dark,
   },
-  Hospedagem: { icon: "home", color: c.mint, accent: c.green },
+  Hospedagem: { icon: "home", color: c.blue, accent: c.green },
   Lazer: { icon: "sun", color: c.yellow, accent: c.amber },
-  Serviços: { icon: "tool", color: "#E9EEF5", accent: "#45556D" },
+  Serviços: { icon: "tool", color: c.peach, accent: c.dark },
 };
 const categoryColumns = 3;
 const categoryRows = Array.from(
@@ -96,7 +96,7 @@ function HomeCategories() {
 const placesPerPage = 6;
 
 export function HomeScreen() {
-  const { state, update } = useStore();
+  const { state, update, setCatalogFilters } = useStore();
   const nav = useNav();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState("");
@@ -254,7 +254,19 @@ export function HomeScreen() {
           />
           <Section title="Categorias" />
           <HomeCategories />
-          <Section title="Na sua cidade" />
+          <Section
+            title="Na sua cidade"
+            action="Ver todos"
+            onPress={() => {
+              setCatalogFilters({
+                ...emptyCatalogFilters,
+                city,
+                region,
+                query: "",
+              });
+              nav.navigate("Results");
+            }}
+          />
         </>
       )}
       <CollectionState
@@ -320,7 +332,7 @@ const homeStyles = StyleSheet.create({
   categoryCard: {
     flex: 1,
     minWidth: 0,
-    minHeight: 94,
+    minHeight: 88,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 5,
@@ -328,7 +340,7 @@ const homeStyles = StyleSheet.create({
     gap: 6,
     borderWidth: 1,
     borderColor: "#143D3114",
-    borderRadius: 15,
+    borderRadius: 18,
   },
   categoryIcon: {
     width: 39,
@@ -621,13 +633,23 @@ export function ProfileScreen() {
         </Text>
         <Text style={s.muted}>Explore livremente · {state.city}</Text>
         {!state.authenticated && (
-          <Button
-            title="Criar conta"
-            icon="user-plus"
-            onPress={() => nav.navigate("Auth", { signupFromProfile: true })}
-          />
+          <View style={s.wrap}>
+            <Button
+              secondary
+              title="Criar conta"
+              icon="user-plus"
+              onPress={() => nav.navigate("Auth", { signupFromProfile: true })}
+            />
+            <Button
+              secondary
+              title="Entrar"
+              icon="log-in"
+              onPress={() => nav.navigate("Auth", { loginFromProfile: true })}
+            />
+          </View>
         )}
       </View>
+      <Section title="Minha atividade" />
       <Row
         title="Minhas reservas"
         subtitle={`${state.reservations.length} solicitações`}
@@ -640,6 +662,7 @@ export function ProfileScreen() {
         icon="heart"
         onPress={() => nav.navigate("Favorites")}
       />
+      <Section title="Preferências" />
       <Row
         title="Trocar cidade"
         subtitle={state.city}
@@ -708,8 +731,8 @@ export function HelpScreen() {
       </Text>
       <Section title="Divulgue seu negócio" />
       <Text style={s.body}>
-        Crie sua conta de anunciante e assine um plano de anúncio. Com o pagamento
-        confirmado, preencha os dados do negócio e envie para análise.
+        Crie sua conta de anunciante e assine um plano de anúncio. Com o
+        pagamento confirmado, preencha os dados do negócio e envie para análise.
       </Text>
       <Section title="Pedidos pelo WhatsApp" />
       <Text style={s.body}>

@@ -8,7 +8,15 @@ import { openExternal } from "../services/external";
 import { useGoogleAuthorization } from "../services/googleAuth";
 import { ApiError, errorMessage } from "../api/client";
 import { Alert } from "../components/Dialogs";
-import { Button, Field, Icon, Notice, Page, Row, Section } from "../components/ui";
+import {
+  Button,
+  Field,
+  Icon,
+  Notice,
+  Page,
+  Row,
+  Section,
+} from "../components/ui";
 import { validPhone } from "../domain/logic";
 import type { Profile } from "../domain/models";
 import { useNav } from "../navigation";
@@ -38,9 +46,21 @@ export function SettingsScreen() {
         </View>
       )}
       <Section title="Privacidade e termos" />
-      <Row title="Política de Privacidade" icon="shield" onPress={() => openExternal(legalLinks.privacy)} />
-      <Row title="Termos de Uso" icon="file-text" onPress={() => openExternal(legalLinks.terms)} />
-      <Row title="Termos do Anunciante" icon="briefcase" onPress={() => openExternal(legalLinks.advertiserTerms)} />
+      <Row
+        title="Política de Privacidade"
+        icon="shield"
+        onPress={() => openExternal(legalLinks.privacy)}
+      />
+      <Row
+        title="Termos de Uso"
+        icon="file-text"
+        onPress={() => openExternal(legalLinks.terms)}
+      />
+      <Row
+        title="Termos do Anunciante"
+        icon="briefcase"
+        onPress={() => openExternal(legalLinks.advertiserTerms)}
+      />
     </Page>
   );
 }
@@ -223,10 +243,15 @@ export function DeleteAccountScreen() {
       </View>
       {googleAccount ? (
         googleProof ? (
-          <Notice>Conta Google confirmada. Você já pode excluir a conta.</Notice>
+          <Notice>
+            Conta Google confirmada. Você já pode excluir a conta.
+          </Notice>
         ) : Platform.OS !== "web" ? (
-          <GoogleAction google={google} title="Confirmar com o Google"
-            onPress={() => google.open({ purpose: "delete" })} />
+          <GoogleAction
+            google={google}
+            title="Confirmar com o Google"
+            onPress={() => google.open({ purpose: "delete" })}
+          />
         ) : (
           <Notice>Confirme a exclusão pelo app no celular.</Notice>
         )
@@ -287,7 +312,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  warning: { backgroundColor: "#FFF3F0", borderColor: "#F0D2CD" },
+  warning: { backgroundColor: "#FFF3CD", borderColor: "#654D04" },
   error: { ...s.body, color: c.red },
   success: { ...s.body, color: c.green },
 });

@@ -37,7 +37,7 @@ export function FavoriteButton({
       <FontAwesome
         name={saved ? "heart" : "heart-o"}
         size={19}
-        color={saved ? c.red : c.green}
+        color={saved ? c.dark : c.green}
       />
     </Tap>
   );
@@ -54,5 +54,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  saved: { backgroundColor: "#FBEDEF", borderColor: "#F2D2D9" },
+  saved: { backgroundColor: "#FFF3CD", borderColor: "#FFC107" },
 });

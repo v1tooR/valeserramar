@@ -19,8 +19,8 @@ export type Coordinates = { latitude: number; longitude: number };
 export type MapSelection = { kind: "business" | "public"; id: string };
 type MapPoint = [latitude: number, longitude: number];
 type LocatedBusiness = Business & { latitude: number; longitude: number };
-export const businessPinColor = "#1D6B54";
-export const publicPinColor = "#175E85";
+export const businessPinColor = "#06382F";
+export const publicPinColor = "#00648E";
 
 // Sedes municipais do IBGE, Localidades do Brasil, Censo 2022.
 const cityCenters = {
@@ -139,7 +139,8 @@ export function mapHTML(
   html,body,#map{height:100%;width:100%;margin:0}body{font-family:Arial,sans-serif;background:#e8f4ed}
   .leaflet-control-attribution{font-size:10px!important;max-width:calc(100vw - 20px);white-space:normal}
   #status{position:absolute;top:12px;left:55px;right:12px;z-index:1000;padding:10px;border-radius:10px;background:white;color:#163e32;font-size:12px;box-shadow:0 2px 8px #0002}
-  #retry{margin-left:8px;color:#1d6b54;border:0;background:#e8f4ed;padding:6px;border-radius:6px}
+  #retry{min-height:44px;margin-left:8px;color:#1d6b54;border:0;background:#e8f4ed;padding:6px;border-radius:6px}
+  .leaflet-control-zoom a{width:44px!important;height:44px!important;line-height:44px!important}.guide-pin:before{content:"";position:absolute;inset:-13px}
   .guide-pin{box-sizing:border-box;border:3px solid white;border-radius:50%;background:${businessPinColor};box-shadow:0 2px 4px #0005}
   .guide-pin.public-pin{background:${publicPinColor};border-radius:7px}
   .guide-cluster{box-sizing:border-box;display:grid;place-items:center;border:3px solid white;border-radius:50%;background:${publicPinColor};color:white;font-size:13px;font-weight:700;box-shadow:0 2px 4px #0005}
@@ -148,7 +149,7 @@ export function mapHTML(
   <script>${leafletJS}\n${leafletMarkerClusterJS}\n</script><script>
   const data=${data};
   const status=document.getElementById('status');
-  const map=L.map('map',{zoomControl:true,attributionControl:true});
+  const map=L.map('map',{zoomAnimation:!window.matchMedia("(prefers-reduced-motion: reduce)").matches,zoomControl:true,attributionControl:true});
   if(data.viewport.length===1)map.setView(data.viewport[0],data.maxZoom);
   else map.fitBounds(data.viewport,{padding:[32,32],maxZoom:data.maxZoom});
   const layer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
@@ -198,7 +199,7 @@ export function mapHTML(
       const label=document.createElement('span');
       label.textContent=count;
       label.setAttribute('aria-label',count+' locais públicos, ampliar');
-      return L.divIcon({className:'guide-cluster',html:label,iconSize:[38,38]});
+      return L.divIcon({className:'guide-cluster',html:label,iconSize:[44,44]});
     }
   }).addTo(map);
   const grouped=[];

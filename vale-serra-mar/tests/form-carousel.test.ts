@@ -16,10 +16,20 @@ import {
   type ReactTestInstance,
   type ReactTestRenderer,
 } from "react-test-renderer";
-import { BannerImage, BusinessPhotos, PhotoViewer, bannerAspectRatio } from "../src/components/BusinessPhotos";
+import {
+  BannerImage,
+  BusinessPhotos,
+  PhotoViewer,
+  bannerAspectRatio,
+} from "../src/components/BusinessPhotos";
 import { Tap } from "../src/components/Motion";
 import { HighlightCarousel } from "../src/components/HighlightCarousel";
-import { AdvertiserRegistrationContext, Chip, Field, Page } from "../src/components/ui";
+import {
+  AdvertiserRegistrationContext,
+  Chip,
+  Field,
+  Page,
+} from "../src/components/ui";
 import { AuthScreen } from "../src/screens/OnboardingBusiness";
 import { businesses } from "./fixtures";
 
@@ -85,28 +95,47 @@ afterEach(async () => {
 it.each([
   [false, "Advertise"],
   [true, "BusinessWelcome"],
-])("mantém Anunciar fora da rolagem e encaminha para a etapa correta (sessão %s)", async (authenticated, screen) => {
-  mockAuthenticated = authenticated;
-  await act(async () => {
-    tree = create(React.createElement(Page, { title: "Mapa", children: "Mapa de empresas" }));
-  });
-  const shortcut = { accessibilityLabel: "Anunciar um estabelecimento" };
-  const root = tree!.root;
-  expect(root.findByType(ScrollView).findAllByProps(shortcut)).toHaveLength(0);
-  await act(async () => root.findByProps(shortcut).props.onPress());
-  expect(mockNavigate).toHaveBeenCalledWith(screen);
-});
+])(
+  "mantém Anunciar fora da rolagem e encaminha para a etapa correta (sessão %s)",
+  async (authenticated, screen) => {
+    mockAuthenticated = authenticated;
+    await act(async () => {
+      tree = create(
+        React.createElement(Page, {
+          title: "Mapa",
+          children: "Mapa de empresas",
+        }),
+      );
+    });
+    const shortcut = { accessibilityLabel: "Anunciar um estabelecimento" };
+    const root = tree!.root;
+    expect(root.findByType(ScrollView).findAllByProps(shortcut)).toHaveLength(
+      0,
+    );
+    await act(async () => root.findByProps(shortcut).props.onPress());
+    expect(mockNavigate).toHaveBeenCalledWith(screen);
+  },
+);
 
 it("mantém a etapa atual ao tocar em Anunciar durante o cadastro", async () => {
   await act(async () => {
-    tree = create(React.createElement(AdvertiserRegistrationContext.Provider, {
-      value: true,
-      children: React.createElement(Page, { title: "Cadastro", children: "Dados" }),
-    }));
+    tree = create(
+      React.createElement(AdvertiserRegistrationContext.Provider, {
+        value: true,
+        children: React.createElement(Page, {
+          title: "Cadastro",
+          children: "Dados",
+        }),
+      }),
+    );
   });
-  await act(async () => tree!.root.findByProps({
-    accessibilityLabel: "Anunciar um estabelecimento",
-  }).props.onPress());
+  await act(async () =>
+    tree!.root
+      .findByProps({
+        accessibilityLabel: "Anunciar um estabelecimento",
+      })
+      .props.onPress(),
+  );
   expect(mockScrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
   expect(mockNavigate).not.toHaveBeenCalled();
 });
@@ -145,7 +174,12 @@ async function renderCarousel(
 }
 
 it("permite escolher a cidade dos destaques numa busca regional", async () => {
-  const other = { ...businesses[0], id: "taubate", name: "Café de Taubaté", city: "Taubaté" };
+  const other = {
+    ...businesses[0],
+    id: "taubate",
+    name: "Café de Taubaté",
+    city: "Taubaté",
+  };
   const root = await renderCarousel([...businesses, other]);
   const [cacapava, taubate] = root.findAllByType(Chip);
   expect(cacapava.props.title).toBe("Caçapava");
@@ -155,8 +189,14 @@ it("permite escolher a cidade dos destaques numa busca regional", async () => {
   await act(async () => taubate.props.onPress());
   expect(taubate.props.selected).toBe(true);
   expect(carouselDots(root)).toHaveLength(0);
-  await act(async () => root.findByProps({ accessibilityLabel: "Abrir " + other.name }).props.onPress());
-  expect(mockNavigate).toHaveBeenCalledWith("Business", { businessId: other.id });
+  await act(async () =>
+    root
+      .findByProps({ accessibilityLabel: "Abrir " + other.name })
+      .props.onPress(),
+  );
+  expect(mockNavigate).toHaveBeenCalledWith("Business", {
+    businessId: other.id,
+  });
 });
 
 it("mostra o anúncio antes dos estabelecimentos e inclui o slide na paginação", async () => {
@@ -229,7 +269,7 @@ it("sincroniza a seleção das bolinhas com a rotação automática e o gesto de
   expect(dots[1].props.accessibilityState.selected).toBe(true);
 });
 
-it("distribui os 16 marcadores em duas linhas em uma tela estreita", async () => {
+it("distribui os 16 marcadores em três linhas com alvos de 44 px em uma tela estreita", async () => {
   const featured = Array.from({ length: 15 }, (_, index) => ({
     ...businesses[index % businesses.length],
     id: `destaque-${index}`,
@@ -238,9 +278,13 @@ it("distribui os 16 marcadores em duas linhas em uma tela estreita", async () =>
   const root = await renderCarousel(featured, jest.fn(), width);
   const dots = carouselDots(root);
   expect(dots).toHaveLength(16);
-  const targetStyle = StyleSheet.flatten(dots[0].props.style({ pressed: false }));
+  const targetStyle = StyleSheet.flatten(
+    dots[0].props.style({ pressed: false }),
+  );
   const pagination = StyleSheet.flatten(dots[0].parent!.props.style);
-  expect(pagination.width / targetStyle.width).toBe(8);
+  expect(targetStyle.width).toBeGreaterThanOrEqual(44);
+  expect(targetStyle.height).toBeGreaterThanOrEqual(44);
+  expect(pagination.width / targetStyle.width).toBe(6);
   expect(pagination.width).toBeLessThanOrEqual(width);
   await act(async () => dots[15].props.onPress());
   expect(mockScrollTo).toHaveBeenLastCalledWith({
@@ -333,13 +377,17 @@ it("abre o cadastro com ajuste nativo de rolagem para o teclado no iOS", async (
 it("rola até o campo de e-mail em foco quando o teclado encolhe o formulário no Android", async () => {
   Object.defineProperty(Platform, "OS", { value: "android" });
   await act(async () => {
-    tree = create(React.createElement(AuthScreen, {
-      route: {
-        name: "Auth",
-        key: "auth",
-        params: { advertiserPlanSelection: { planId: "annual", highlights: [] } },
-      },
-    }));
+    tree = create(
+      React.createElement(AuthScreen, {
+        route: {
+          name: "Auth",
+          key: "auth",
+          params: {
+            advertiserPlanSelection: { planId: "annual", highlights: [] },
+          },
+        },
+      }),
+    );
   });
   const root = tree!.root;
   const email = root
@@ -367,28 +415,37 @@ it("rola até o campo de e-mail em foco quando o teclado encolhe o formulário n
 });
 
 it("organiza quatro miniaturas quadradas por página e abre a foto da página seguinte", async () => {
-  const photos = Array.from({ length: 7 }, (_, i) => `https://example.test/foto-${i}.jpg`);
+  const photos = Array.from(
+    { length: 7 },
+    (_, i) => `https://example.test/foto-${i}.jpg`,
+  );
   const onOpen = jest.fn();
   await act(async () => {
     tree = create(React.createElement(BusinessPhotos, { photos, onOpen }));
   });
   const root = tree!.root;
-  const viewport = root.findAllByType(View).find(({ props }) => props.testID === "photo-strip")!;
+  const viewport = root
+    .findAllByType(View)
+    .find(({ props }) => props.testID === "photo-strip")!;
   await act(async () => viewport.props.onLayout(layout(320, 74)));
   const track = root.findByType(ScrollView);
-  const pages = React.Children.toArray(track.props.children) as React.ReactElement<{ "aria-hidden": boolean }>[];
+  const pages = React.Children.toArray(
+    track.props.children,
+  ) as React.ReactElement<{ "aria-hidden": boolean }>[];
   expect(pages).toHaveLength(2);
   expect(pages[0].props["aria-hidden"]).toBe(false);
   expect(pages[1].props["aria-hidden"]).toBe(true);
-  const thumbs = root.findAllByType(Tap).filter(
-    ({ props }) => props.accessibilityLabel.startsWith("Ver foto "),
-  );
+  const thumbs = root
+    .findAllByType(Tap)
+    .filter(({ props }) => props.accessibilityLabel.startsWith("Ver foto "));
   expect(thumbs.slice(0, 4).every((thumb) => thumb.props.focusable)).toBe(true);
   expect(thumbs.slice(4).every((thumb) => !thumb.props.focusable)).toBe(true);
   expect(StyleSheet.flatten(thumbs[0].props.style).aspectRatio).toBe(1);
-  const next = root.findAllByType(Tap).find(
-    ({ props }) => props.accessibilityLabel === "Próxima página de fotos",
-  )!;
+  const next = root
+    .findAllByType(Tap)
+    .find(
+      ({ props }) => props.accessibilityLabel === "Próxima página de fotos",
+    )!;
   await act(async () => next.props.onPress());
   expect(mockScrollTo).toHaveBeenLastCalledWith({ x: 320, animated: true });
   expect(next.props.disabled).toBe(true);
@@ -398,19 +455,32 @@ it("organiza quatro miniaturas quadradas por página e abre a foto da página se
 });
 
 it("abre o visualizador no índice solicitado e usa as proporções da foto", async () => {
-  const photos = Array.from({ length: 8 }, (_, i) => `https://example.test/foto-${i}.jpg`);
+  const photos = Array.from(
+    { length: 8 },
+    (_, i) => `https://example.test/foto-${i}.jpg`,
+  );
   await act(async () => {
-    tree = create(React.createElement(PhotoViewer, { photos, initialIndex: 5 }));
+    tree = create(
+      React.createElement(PhotoViewer, { photos, initialIndex: 5 }),
+    );
   });
   const root = tree!.root;
-  const viewport = root.findAllByType(View).find(({ props }) => props.testID === "photo-viewer")!;
+  const viewport = root
+    .findAllByType(View)
+    .find(({ props }) => props.testID === "photo-viewer")!;
   await act(async () => viewport.props.onLayout(layout(320, 480)));
   expect(mockScrollTo).toHaveBeenLastCalledWith({ x: 1600, animated: false });
   const images = root.findAllByType(Image);
-  expect(images.map(({ props }) => props.resizeMode)).toEqual(["contain", "contain", "contain"]);
+  expect(images.map(({ props }) => props.resizeMode)).toEqual([
+    "contain",
+    "contain",
+    "contain",
+  ]);
   expect(images[1].props.source).toEqual({ uri: photos[5] });
   expect(images[1].parent?.props["aria-hidden"]).toBe(false);
-  const prev = root.findAllByType(Tap).find(({ props }) => props.accessibilityLabel === "Foto anterior")!;
+  const prev = root
+    .findAllByType(Tap)
+    .find(({ props }) => props.accessibilityLabel === "Foto anterior")!;
   await act(async () => prev.props.onPress());
   expect(mockScrollTo).toHaveBeenLastCalledWith({ x: 1280, animated: true });
   expect(root.findAllByType(Image)[1].props.source).toEqual({ uri: photos[4] });

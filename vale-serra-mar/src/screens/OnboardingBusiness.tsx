@@ -1,3 +1,4 @@
+import { GuideHero } from "../features/guide/GuideHero";
 import { PhoneField, TimeField } from "../components/FormFields";
 import { Alert } from "../components/Dialogs";
 import { Tap as Pressable } from "../components/Motion";
@@ -39,6 +40,7 @@ export function AdvertiseScreen() {
       onAdvertisePress={showPlans}
       footer={
         <Button
+          advertiserAction
           title="Ver planos de anúncio"
           icon="arrow-right"
           onPress={showPlans}
@@ -49,10 +51,10 @@ export function AdvertiseScreen() {
         source={assets.landscape}
         style={{ width: "100%", height: 148, borderRadius: 18 }}
       />
-      <Text style={s.eyebrow}>Para negócios da região</Text>
-      <Text style={s.title}>
-        Seu negócio na rota{"\n"}de quem explora a região
-      </Text>
+      <GuideHero
+        label="Para negócios da região"
+        title="Seu negócio na rota de quem explora a região"
+      />
       <Text style={s.muted}>
         Uma página para apresentar o seu espaço, seus serviços e suas melhores
         experiências.
@@ -77,7 +79,8 @@ export function AdvertiseScreen() {
         onPress={showPlans}
       />
       <Notice>
-        A confirmação do pagamento do plano libera o cadastro do seu estabelecimento.
+        A confirmação do pagamento do plano libera o cadastro do seu
+        estabelecimento.
       </Notice>
       <Button
         secondary
@@ -92,9 +95,14 @@ export function AuthScreen({ route }: { route?: ScreenProps["route"] }) {
     nav = useNav();
   const selection = route?.params?.advertiserPlanSelection;
   const fromSettings = route?.params?.authFromSettings === true;
-  const fromProfile = route?.params?.signupFromProfile === true || fromSettings;
+  const fromProfile =
+    route?.params?.signupFromProfile === true ||
+    fromSettings ||
+    !!route?.params?.loginFromProfile;
   const canCreate = !!selection || fromProfile;
-  const [create, setCreate] = useState(canCreate && !fromSettings),
+  const [create, setCreate] = useState(
+      canCreate && !fromSettings && !route?.params?.loginFromProfile,
+    ),
     [name, setName] = useState(""),
     [email, setEmail] = useState(""),
     [phone, setPhone] = useState(""),
@@ -155,15 +163,13 @@ export function AuthScreen({ route }: { route?: ScreenProps["route"] }) {
     } else {
       nav.replace("Dashboard");
     }
-  };
+  }
   return (
     <Page title={fromProfile ? "Conta" : "Área do anunciante"} keyboardAware>
-      {!fromProfile && (
-        <Text style={s.eyebrow}>Seu negócio, mais perto das pessoas</Text>
-      )}
-      <Text style={s.title}>
-        {create ? "Crie sua conta" : "Bom ter você de volta"}
-      </Text>
+      <GuideHero
+        label={fromProfile ? "Perfil" : "Área do anunciante"}
+        title={create ? "Crie sua conta" : "Bom ter você de volta"}
+      />
       {!fromProfile && (
         <Text style={s.muted}>
           {create
@@ -223,7 +229,9 @@ export function AuthScreen({ route }: { route?: ScreenProps["route"] }) {
           onPress: () => setShowPassword((visible) => !visible),
         }}
       />
-      {needsTerms && <AdvertiserConsent value={acceptedTerms} onChange={setAcceptedTerms} />}
+      {needsTerms && (
+        <AdvertiserConsent value={acceptedTerms} onChange={setAcceptedTerms} />
+      )}
       {error && <Notice tone="red">{error}</Notice>}
       <Button
         title={create ? "Criar conta" : "Entrar"}
@@ -236,10 +244,12 @@ export function AuthScreen({ route }: { route?: ScreenProps["route"] }) {
         <GoogleAction
           google={google}
           disabled={!termsAccepted || submitting}
-          onPress={() => google.open({
-            purpose: create ? "register" : "login",
-            ...(needsTerms ? { advertiserTermsVersion } : {}),
-          })}
+          onPress={() =>
+            google.open({
+              purpose: create ? "register" : "login",
+              ...(needsTerms ? { advertiserTermsVersion } : {}),
+            })
+          }
         />
       )}
       <Button
@@ -332,27 +342,29 @@ export function BusinessFields({
       />
       <Section title="Tipo de estabelecimento *" />
       <View style={s.wrap}>
-        {businessTypes.map(({ label, segment, subcategory, lodgingType, serviceType }) => (
-          <Chip
-            key={label}
-            title={label}
-            selected={selectedType === label}
-            onPress={() => {
-              const sameReservationType =
-                b.segment === segment ||
-                (restaurant && isRestaurant(segment));
-              onChange({
-                segment,
-                subcategory: subcategory ?? null,
-                lodgingType: lodgingType ?? null,
-                serviceType: serviceType ?? null,
-                acceptsReservations: sameReservationType
-                  ? b.acceptsReservations
-                  : segment === "Hospedagem",
-              });
-            }}
-          />
-        ))}
+        {businessTypes.map(
+          ({ label, segment, subcategory, lodgingType, serviceType }) => (
+            <Chip
+              key={label}
+              title={label}
+              selected={selectedType === label}
+              onPress={() => {
+                const sameReservationType =
+                  b.segment === segment ||
+                  (restaurant && isRestaurant(segment));
+                onChange({
+                  segment,
+                  subcategory: subcategory ?? null,
+                  lodgingType: lodgingType ?? null,
+                  serviceType: serviceType ?? null,
+                  acceptsReservations: sameReservationType
+                    ? b.acceptsReservations
+                    : segment === "Hospedagem",
+                });
+              }}
+            />
+          ),
+        )}
       </View>
       <Field
         label="Descrição dos produtos ou serviços *"
@@ -363,7 +375,11 @@ export function BusinessFields({
       />
       {(hotel || (restaurant && b.status !== "Aprovado")) && (
         <Toggle
-          title={hotel ? "Receber solicitações de reserva" : "Aceitar reservas de mesa"}
+          title={
+            hotel
+              ? "Receber solicitações de reserva"
+              : "Aceitar reservas de mesa"
+          }
           subtitle={
             hotel
               ? "Confirmação manual"
@@ -536,7 +552,8 @@ export function PhotosFields({
       </Text>
       <Section title="Capa do anúncio" />
       <Text style={s.muted}>
-        Quando seu estabelecimento estiver em destaque, a capa será exibida como banner.
+        Quando seu estabelecimento estiver em destaque, a capa será exibida como
+        banner.
       </Text>
       <Image
         source={photoSource(b.photo)}
@@ -705,14 +722,21 @@ export function BusinessWizardScreen({ route }: ScreenProps) {
         </View>
       }
     >
-      <Text style={s.eyebrow}>Etapa {step + 1} de 6</Text>
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 1, max: 6, now: step + 1 }}
+        accessibilityLabel="Cadastro do negócio"
+      >
+        <Text style={s.eyebrow}>Etapa {step + 1} de 6</Text>
+      </View>
       <View style={s.row}>
         {headings.map((_, i) => (
           <View
             key={i}
             style={{
               flex: 1,
-              height: 4,
+              height: 6,
               borderRadius: 2,
               backgroundColor: i <= step ? c.green : c.border,
             }}
