@@ -1,3 +1,7 @@
+import { combine, kinds, type Kind } from "../features/publico/service";
+import { Details } from "../features/publico/Details";
+import { useGuide } from "../features/cidade/service";
+import { Status } from "../features/cidade/shared";
 import { CollectionState } from "../components/CollectionState";
 import { Alert } from "../components/Dialogs";
 import { Tap as Pressable } from "../components/Motion";
@@ -67,7 +71,6 @@ import {
 import {
   publicPlaceGroups,
   publicPlaceTypes,
-  publicPlacesFor,
   type PublicPlaceGroup,
 } from "../maps/publicPlaces";
 import { PublicPlacesList } from "../components/PublicPlacesList";
@@ -99,7 +102,9 @@ export function MapScreen() {
       ),
     [filters, query, region, state.businesses],
   );
-  const places = useMemo(() => publicPlacesFor(city, region), [city, region]);
+  const guide = useGuide(city);
+  const places = useMemo(() => combine(city, region, guide.data), [city, region, guide.data]);
+  const [type, setType] = useState<Kind>();
   const groups = useMemo(() => {
     const available = new Set(
       places.map(({ category }) => publicPlaceTypes[category].group),
@@ -114,11 +119,12 @@ export function MapScreen() {
   const businesses = layer === "public" ? emptyMapList : located;
   const publicPlaces = useMemo(() => {
     if (layer === "business") return emptyMapList;
+    if (layer === "public" && type) return places.filter(p => p.category === type);
     if (layer !== "public" || !activeGroup) return places;
     return places.filter(
       ({ category }) => publicPlaceTypes[category].group === activeGroup,
     );
-  }, [activeGroup, layer, places]);
+  }, [activeGroup, layer, places, type]);
   const selected =
     selection?.kind === "business"
       ? businesses.find((b) => b.id === selection.id)
@@ -154,6 +160,7 @@ export function MapScreen() {
   }
 
   function changePublicGroup(group?: PublicPlaceGroup) {
+    setType(undefined);
     setPublicGroup(group);
     setSelection(undefined);
   }
@@ -197,6 +204,10 @@ export function MapScreen() {
           />
         ))}
       </View>
+      {layer === "public" && <>
+        <Row title="Horários de ônibus" icon="clock" onPress={()=>nav.navigate("Buses",{guideCity:city||state.city})}/>
+        <Status result={guide} />
+      </>}
       {layer === "public" && groups.length > 0 && (
         <ScrollView
           horizontal
@@ -206,9 +217,11 @@ export function MapScreen() {
         >
           <Chip
             title="Todas as categorias"
-            selected={!activeGroup}
+            selected={!activeGroup && !type}
             onPress={() => changePublicGroup()}
           />
+          {(Object.keys(kinds) as Kind[]).map(key=>
+            <Chip key={key} title={kinds[key][0]} selected={type===key} onPress={()=>{changePublicGroup();setType(type===key?undefined:key)}}/>)}
           {groups.map((group) => (
             <Chip
               key={group}
@@ -300,6 +313,7 @@ export function MapScreen() {
             {publicPlaceTypes[selectedPlace.category].label} ·{" "}
             {selectedPlace.city}
           </Text>
+          <Details place={selectedPlace}/>
           <Button
             title="Como chegar"
             icon="navigation"
@@ -309,7 +323,7 @@ export function MapScreen() {
       )}
       {layer === "public" && publicPlaces.length > 0 && (
         <PublicPlacesList
-          key={[city, region, activeGroup].join("/")}
+          key={[city, region, activeGroup, type].join("/")}
           places={publicPlaces}
           hidden={!!selectedPlace}
           onSelect={({ id }) => setSelection({ kind: "public", id })}

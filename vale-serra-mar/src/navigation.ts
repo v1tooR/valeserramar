@@ -26,6 +26,7 @@ export type ScreenName =
   | "Settings"
   | "DeleteAccount"
   | "Favorites"
+  | "Events" | "EventDetails" | "Buses" | "BusDetails"
   | "Indication"
   | "Advertise"
   | "Auth"
@@ -50,6 +51,12 @@ export type ScreenName =
   | "Help";
 export type Params =
   | {
+      guideCity?: string;
+      day?: string;
+      event?: import("./features/cidade/schema").EventItem;
+      line?: import("./features/cidade/schema").Line;
+      example?: boolean;
+      offline?: boolean;
       businessId?: string;
       productId?: string;
       photoIndex?: number;

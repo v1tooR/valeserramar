@@ -19,6 +19,7 @@ export const publicPlaceTypes = {
   hospital: { label: "Hospital", group: "health" },
   ambulance: { label: "Base do SAMU", group: "health" },
   urgentCare: { label: "Pronto atendimento", group: "health" },
+  ubs: { label: "UBS", group: "health" },
   healthCenter: { label: "Unidade de saúde", group: "health" },
   pharmacy: { label: "Farmácia pública", group: "health" },
   square: { label: "Praça", group: "leisure" },
@@ -66,7 +67,7 @@ export const publicPlaceTypes = {
 
 type PublicPlaceCategory = keyof typeof publicPlaceTypes;
 
-export type PublicPlace = Coordinates & {
+export type PublicPlace = Coordinates & Partial<Omit<import("../features/cidade/schema").Guide["places"][number], "category">> & {
   id: string;
   name: string;
   city: string;

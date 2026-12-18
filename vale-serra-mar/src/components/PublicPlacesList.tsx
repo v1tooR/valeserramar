@@ -1,3 +1,4 @@
+import {placeIcon} from "../features/publico/service";
 import React, { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
@@ -43,7 +44,7 @@ export function PublicPlacesList({
       {results.slice(0, limit).map((place) => (
         <Row
           key={place.id}
-          icon="map-pin"
+          icon={placeIcon(place.category)}
           title={place.name}
           subtitle={publicPlaceTypes[place.category].label + " · " + place.city}
           onPress={() => onSelect(place)}

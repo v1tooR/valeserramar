@@ -95,6 +95,7 @@ function HomeCategories() {
 import { PlaceList } from "../features/continuous/PlaceList";
 export { ProfileScreen } from "../features/continuous/Profile";
 
+import { Weekly } from "../features/eventos";
 export function HomeScreen() {
   const { state, update, setCatalogFilters } = useStore();
   const nav = useNav();
@@ -260,6 +261,7 @@ export function HomeScreen() {
               </Text>
             ) : (
               <>
+                <Weekly city={city}/>
                 <HighlightCarousel
                   businesses={highlights}
                   onAdvertise={startAdvertising}

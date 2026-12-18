@@ -121,6 +121,7 @@ export function mapHTML(
       kind: "public",
       id: place.id,
       name: place.name,
+      symbol: place.category,
       category: publicPlaceTypes[place.category].label,
       lat: place.latitude,
       lng: place.longitude,
@@ -143,6 +144,7 @@ export function mapHTML(
   .leaflet-control-zoom a{width:44px!important;height:44px!important;line-height:44px!important}.guide-pin:before{content:"";position:absolute;inset:-13px}
   .guide-pin{box-sizing:border-box;border:3px solid white;border-radius:50%;background:${businessPinColor};box-shadow:0 2px 4px #0005}
   .guide-pin.public-pin{background:${publicPinColor};border-radius:7px}
+  .guide-pin.public-pin{display:grid;place-items:center}
   .guide-cluster{box-sizing:border-box;display:grid;place-items:center;border:3px solid white;border-radius:50%;background:${publicPinColor};color:white;font-size:13px;font-weight:700;box-shadow:0 2px 4px #0005}
   .guide-pin:focus-visible,.guide-cluster:focus-visible{outline:3px solid #152d25;outline-offset:2px}
   </style></head><body><div id="map" aria-label="Mapa de negócios e locais públicos"></div><div id="status" role="status">Carregando mapa…</div>
@@ -187,6 +189,13 @@ export function mapHTML(
   function send(point){const message=JSON.stringify({type:'select',kind:point.kind,id:point.id});
     if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(message);
     else window.parent.postMessage(message,'*');}
+  const symbols={
+    square:'M3 3H17V17H3Z M3 10H17 M10 3V17',
+    school:'M10 6L3 3V15L10 18L17 15V3L10 6V18',
+    ubs:'M10 3V17 M3 10H17',
+    waterfall:'M10 2Q-3 17 10 18Q23 17 10 2Z M7 12L9 15',
+    park:'M10 2L3 14H17L10 2 M10 14V18'
+  };
   const publicMarkers=L.markerClusterGroup({
     animate:false,
     showCoverageOnHover:false,
@@ -207,7 +216,9 @@ export function mapHTML(
     const label=document.createElement('span');
     label.textContent=p.category?p.name+' · '+p.category:p.name;
     const isPublic=p.kind==='public';
-    const icon=L.divIcon({className:isPublic?'guide-pin public-pin':'guide-pin',iconSize:[24,24],iconAnchor:[12,12]});
+    const path=isPublic&&Object.prototype.hasOwnProperty.call(symbols,p.symbol)?symbols[p.symbol]:null;
+    const html=path?'<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="white" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>':'';
+    const icon=L.divIcon({html,className:isPublic?'guide-pin public-pin':'guide-pin',iconSize:[24,24],iconAnchor:[12,12]});
     const marker=L.marker([p.lat,p.lng],{icon,title:p.name,zIndexOffset:isPublic?100:0});
     marker.on('add',()=>marker.getElement().setAttribute('aria-label',label.textContent));
     marker.bindTooltip(label,{direction:'top',offset:[0,-10]});

@@ -12,14 +12,14 @@ const config: ExpoConfig = {
       projectId: "b1199a5a-fb4f-4903-a1e8-c51618547354",
     },
   },
-  version: "0.2.33",
+  version: "0.2.34",
   icon: "./assets/app-icon.png",
   orientation: "portrait",
   userInterfaceStyle: "light",
   scheme: androidTest ? "valeserramar-teste" : "valeserramar",
   android: {
     package: androidTest ? "br.com.valeserraemar.tst" : "br.com.valeserraemar.app",
-    versionCode: 36,
+    versionCode: 37,
     permissions: ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"],
     adaptiveIcon: {
       foregroundImage: "./assets/app-icon-foreground.png",
@@ -35,6 +35,8 @@ const config: ExpoConfig = {
     bundleIdentifier: "br.com.valeserramar.guia",
     supportsTablet: true,
     infoPlist: {
+      NSCalendarsWriteOnlyAccessUsageDescription: "Adicione o evento escolhido ao seu calendário.",
+      NSCalendarsUsageDescription: "Adicione o evento escolhido ao seu calendário.",
       NSLocationWhenInUseUsageDescription: "Mostra a distância dos estabelecimentos próximos no mapa.",
     },
   },

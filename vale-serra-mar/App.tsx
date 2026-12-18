@@ -70,6 +70,8 @@ import {
 } from "./src/screens/Advertiser";
 const Stack = createNativeStackNavigator<Routes>();
 import { IndicacaoScreen } from "./src/features/indicacao/IndicacaoScreen";
+import { Events, EventDetails } from "./src/features/eventos";
+import { Buses, BusDetails } from "./src/features/onibus";
 const screens: Record<ScreenName, React.ComponentType<ScreenProps>> = {
   ChooseCity: ChooseCityScreen,
   Home: HomeScreen,
@@ -89,6 +91,7 @@ const screens: Record<ScreenName, React.ComponentType<ScreenProps>> = {
   Settings: SettingsScreen,
   DeleteAccount: DeleteAccountScreen,
   Favorites: FavoritesScreen,
+  Events, EventDetails, Buses, BusDetails,
   Indication: IndicacaoScreen,
   Advertise: AdvertiseScreen,
   Auth: AuthScreen,

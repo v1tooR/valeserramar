@@ -626,3 +626,7 @@ it("mantém o destaque no carrossel e só o coração ao lado do estabelecimento
   expect(row.findAllByProps({ name: "star" })).toHaveLength(0);
   expect(row.findByType(FontAwesome).props.name).toBe("heart-o");
 });
+
+jest.mock("@react-native-async-storage/async-storage", () =>
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);

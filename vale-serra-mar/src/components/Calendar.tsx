@@ -8,24 +8,26 @@ export function Calendar({
   start,
   end = "",
   onSelect,
-  pastAllowed = false,
+  pastAllowed = false, marked,
 }: {
   start: string;
   end?: string;
   onSelect: (day: string) => void;
-  pastAllowed?: boolean;
+  pastAllowed?: boolean; marked?: (day:string)=>boolean;
 }) {
+  const [width, setWidth] = useState(308);
   const [month, setMonth] = useState(() => {
     const d = parseDate(start) || new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
+  function move(n:number){ const next=new Date(month.getFullYear(),month.getMonth()+n,1);setMonth(next);if(marked)onSelect(dateKey(next)) }
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const slots = Array.from(
     { length: month.getDay() + days },
     (_, i) => i - month.getDay() + 1,
   );
   return (
-    <View style={{ gap: 12 }}>
+    <View onLayout={marked ? e => setWidth(Math.max(308, Math.floor(e.nativeEvent.layout.width))) : undefined} style={{ gap: 12 }}>
       <View style={s.between}>
         <Text
           style={[s.body, { fontWeight: "700", textTransform: "capitalize" }]}
@@ -40,20 +42,20 @@ export function Calendar({
             icon="chevron-left"
             label="Mês anterior"
             onPress={() =>
-              setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
+              move(-1)
             }
           />
           <IconButton
             icon="chevron-right"
             label="Próximo mês"
             onPress={() =>
-              setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
+              move(1)
             }
           />
         </View>
       </View>
       <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}>
-        <View style={{ flexGrow: 1, minWidth: 308 }}>
+        <View style={marked ? {width} : { flexGrow: 1, minWidth: 308 }}>
           <View style={{ flexDirection: "row" }}>
             {["D", "S", "T", "Q", "Q", "S", "S"].map((d, i) => (
               <Text
@@ -80,7 +82,7 @@ export function Calendar({
                 <Pressable
                   key={i}
                   accessibilityRole="button"
-                  accessibilityLabel={value}
+                  accessibilityLabel={marked?.(value)?value+", com evento":value}
                   accessibilityState={{ selected, disabled }}
                   disabled={disabled}
                   onPress={() => onSelect(value)}
@@ -110,6 +112,7 @@ export function Calendar({
                     >
                       {day}
                     </Text>
+                    {marked?.(value)&&<View style={{position:'absolute',bottom:3,width:6,height:6,borderRadius:3,backgroundColor:selected?c.lime:c.green}}/>}
                   </View>
                 </Pressable>
               );

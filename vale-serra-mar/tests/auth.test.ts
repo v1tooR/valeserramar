@@ -362,3 +362,7 @@ it("encerra a sessão pelo botão Sair da conta em Configurações", async () =>
     await act(async () => tree?.unmount());
   }
 });
+
+jest.mock("@react-native-async-storage/async-storage", () =>
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
