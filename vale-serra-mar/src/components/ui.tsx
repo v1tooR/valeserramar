@@ -520,6 +520,7 @@ export function Tabs({
     : [
         ["Home", "Início", "home"],
         ["Map", "Mapa", "map"],
+        ["Services", "Serviços", "grid"],
         ["Profile", "Perfil", "user"],
       ];
   return (
@@ -556,7 +557,7 @@ export function Tabs({
                 name={
                   screen === "Profile"
                     ? "user"
-                    : screen === "Map"
+                    : screen === "Services" ? "th-large" : screen === "Map"
                       ? "map"
                       : "home"
                 }

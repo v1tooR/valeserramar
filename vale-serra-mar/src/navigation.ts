@@ -13,6 +13,7 @@ export type ScreenName =
   | "Results"
   | "Filters"
   | "Map"
+  | "Services" | "PublicDirectory" | "PublicDetails"
   | "Business"
   | "Menu"
   | "Product"
@@ -52,6 +53,8 @@ export type ScreenName =
 export type Params =
   | {
       guideCity?: string;
+      publicGroup?: import("./maps/publicPlaces").PublicPlaceGroup;
+      place?: import("./features/publico/directory").DirectoryPlace;
       day?: string;
       event?: import("./features/cidade/schema").EventItem;
       line?: import("./features/cidade/schema").Line;

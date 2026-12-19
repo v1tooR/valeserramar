@@ -5,7 +5,7 @@ import { styles as s } from "../../theme";
 import { Cover } from "../cidade/shared";
 import { Button } from "../../components/ui";
 import { openExternal } from "../../services/external";
-export function Details({ place: p }: { place: PublicPlace }) {
+export function Details({ place: p }: { place: Omit<PublicPlace,"latitude"|"longitude"> }) {
   const nature = p.category === "park" || p.category === "waterfall";
   return (
     <View style={{ gap: 8 }}>

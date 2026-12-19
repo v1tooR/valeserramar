@@ -13,9 +13,16 @@ import {
 import { useNav } from "../../navigation";
 import { useStore } from "../../store";
 import { styles as s } from "../../theme";
-import { allCities, segments, cityKey } from "../../domain/catalog";
+import { allCities, cityKey } from "../../domain/catalog";
 import { ApiError } from "../../api/client";
-import { formSchema, type FormData } from "./types";
+import { foodTypes } from "../../domain/categories";
+import {
+  referralCategories,
+  noteLimit,
+  referralPayload,
+  formSchema,
+  type FormData,
+} from "./types";
 import { send, simulated } from "./service";
 
 export function IndicacaoScreen() {
@@ -43,7 +50,13 @@ export function IndicacaoScreen() {
     tried && !check.success ? check.error.flatten().fieldErrors : {};
   function change(key: keyof FormData, value: string) {
     if (lock.current) return;
-    setForm((old) => ({ ...old, [key]: value }));
+    setForm((old) => ({
+      ...old,
+      ...(key === "category" && old.category !== value
+        ? { foodType: undefined }
+        : {}),
+      [key]: value,
+    }));
     setError("");
   }
   async function submit() {
@@ -58,7 +71,7 @@ export function IndicacaoScreen() {
       const key = JSON.stringify(check.data);
       if (attempt.current.key !== key)
         attempt.current = { key, id: randomUUID() };
-      await send(check.data, attempt.current.id);
+      await send(referralPayload(check.data), attempt.current.id);
       confirm(true);
     } catch (e) {
       setError(
@@ -90,6 +103,7 @@ export function IndicacaoScreen() {
           </Text>
           <Text style={s.body}>
             {form.name.trim()} · {canonical}
+            {form.foodType ? " · " + form.foodType : ""}
           </Text>
           <Text style={s.muted}>
             A indicação passa por análise antes de aparecer no guia.
@@ -142,7 +156,7 @@ export function IndicacaoScreen() {
           <View style={{ gap: 4 }}>
             <Text style={s.label}>Categoria</Text>
             <View style={s.wrap}>
-              {segments.map((category) => (
+              {referralCategories.map((category) => (
                 <Chip
                   key={category}
                   title={category}
@@ -157,6 +171,26 @@ export function IndicacaoScreen() {
               </Text>
             )}
           </View>
+          {form.category === "Alimentação" && (
+            <View style={{ gap: 4 }}>
+              <Text style={s.label}>Tipo de estabelecimento</Text>
+              <View style={s.wrap}>
+                {foodTypes.map(({ label }) => (
+                  <Chip
+                    key={label}
+                    title={label}
+                    selected={label === form.foodType}
+                    onPress={() => change("foodType", label)}
+                  />
+                ))}
+              </View>
+              {errors.foodType && (
+                <Text accessibilityRole="alert" style={s.muted}>
+                  {errors.foodType[0]}
+                </Text>
+              )}
+            </View>
+          )}
           <Field
             label="Telefone ou contato (opcional)"
             maxLength={120}
@@ -169,7 +203,8 @@ export function IndicacaoScreen() {
           <Field
             label="Observação (opcional)"
             value={form.note}
-            maxLength={500}
+            maxLength={Math.max(noteLimit(form.foodType), form.note.length)}
+            error={errors.note?.[0]}
             multiline
             editable={!busy}
             onChangeText={(v) => change("note", v)}

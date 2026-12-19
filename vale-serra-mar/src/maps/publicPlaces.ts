@@ -216,7 +216,7 @@ export function publicPlacesFor(city = "", region = "") {
     : allPublicPlaces;
 }
 
-export function searchPublicPlaces(places: readonly PublicPlace[], query: string) {
+export function searchPublicPlaces<T extends Pick<PublicPlace,"name"|"city"|"category">>(places: readonly T[], query: string) {
   const words = normalize(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return places;
   return places.filter(({ name, city, category }) => {

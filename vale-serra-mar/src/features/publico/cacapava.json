@@ -1,0 +1,128 @@
+[
+  {
+    "name": "ESF – Unidade Caçapava Velha",
+    "address": "Estrada Mun. Amadeu Tenedini, 249 – Caçapava Velha",
+    "phone": "(12) 3655-5178",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Parque Eldorado",
+    "address": "Rua Dr. Ademar Moreira Barbosa Romeu, 810 - Parque Res. Eldorado",
+    "phone": "(12) 3653-3035",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Jardim Caçapava",
+    "address": "Rua Equador, 85 – Jardim Caçapava",
+    "phone": "(12) 3655-6874",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Jardim Rafael",
+    "address": "Rua Rafael Citro, 251 - Jardim Rafael",
+    "phone": "(12) 3224-1649",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Jardim São José",
+    "address": "Rua José Venancio Nogueira, 399 – Jardim São José",
+    "phone": "(12) 3224-1627",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Maria Elmira",
+    "address": "Rua Alfredo Amaral Rocha, 12 – Jardim Maria Elmira",
+    "phone": "(12) 3224-1641",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Nova Caçapava",
+    "address": "Av. Honório F. Pedrosa, 609-651 – Nova Caçapava",
+    "phone": "(12) 3224-1565",
+    "hours": "7h às 19h"
+  },
+  {
+    "name": "ESF – Unidade Piedade",
+    "address": "Rua João Antonio Nogueira, 110 – Piedade",
+    "phone": "(12) 3652-8300",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Pinus Iriguassu",
+    "address": "Avenida Joaquim Pinto de Oliveira, 65 - Pinus",
+    "phone": "(12) 3652-6517",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Vila Santa Izabel",
+    "address": "Procopio José de Siqueira, 220 – Vila Santa Izabel",
+    "phone": "(12) 3224-1653",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Vila Antônio Augusto",
+    "address": "Rua Dr. João Dias Pereira Filho, 100 - Vila Antônio Augusto Luiz",
+    "phone": "(12) 3653-3223",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Aldeias da Serra",
+    "address": "Rua Benedicta Augusta de Paula, 128 - Aldeias da Serra",
+    "phone": "(12) 3652-5783",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Vera Cruz",
+    "address": "Rua Prof. Edmir Viana de Moura, 281 – Vera Cruz",
+    "phone": "(12) 3224-1643",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Vila Menino Jesus",
+    "address": "Rua Maranhão, 239 - Parq. Resid. Alvorada",
+    "phone": "(12) 3224-1647",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF – Unidade Vila Paraíso",
+    "address": "Rua José Monteiro Da Silva, 09 – Vila Paraíso.",
+    "phone": "(12) 3655-6685",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "ESF - Unidade Sapê",
+    "address": "Estrada Municipal Nélcio Bertti, 210 - Sapê 1",
+    "phone": "(12) 3653-4199",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "PSF – Unidade Vila Prudente",
+    "address": "Rua Desembargador Alípio Bastos, 100 - Vila Resende",
+    "phone": "(12) 3224-1557",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "PSF – Unidade Santa Luzia",
+    "address": "Rua Fernando Pessoa, 603 - Santa Luzia",
+    "phone": "(12) 3653-6266",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "PSF – Unidade Vila Santos",
+    "address": "Av. Francisco Alves Moreira, 432 - Jardim Amália",
+    "phone": "(12) 3224-1651",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "UBS - Centro",
+    "address": "Av. Cel. Alcântara, 610 - Centro, Caçapava",
+    "phone": "(12) 3224-1549",
+    "hours": "8h às 17h"
+  },
+  {
+    "name": "UBS Residencial Esperança",
+    "address": "Rua Edelzuita Ribeiro Gobbi, 40 - Res. Esperança",
+    "phone": "(12) 3224-1263",
+    "hours": "8h às 17h"
+  }
+]

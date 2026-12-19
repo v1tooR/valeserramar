@@ -156,7 +156,7 @@ export function HighlightCarousel({
                             <Text style={styles.adTitle}>
                               {referral
                                 ? "Que empresa falta aqui?"
-                                : "Seu negócio\nno mapa"}
+                                : <>Atraia clientes{"\n"}<Text style={{color:c.yellow}}>da sua região</Text></>}
                             </Text>
                           </View>
                         </View>
