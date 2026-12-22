@@ -225,7 +225,7 @@ function Navigator({ onReady }: { onReady: () => void }) {
     );
   return (
     <NavigationContainer
-      documentTitle={{formatter:()=> "Vale, Serra e Mar"}}
+      documentTitle={{enabled:false}}
       onReady={() => setNavigationReady(true)}
       theme={{
         ...DefaultTheme,
@@ -245,7 +245,9 @@ function Navigator({ onReady }: { onReady: () => void }) {
         }}
       >
         {(Object.keys(screens) as ScreenName[]).map((name) => (
-          <Stack.Screen key={name} name={name} component={RoutedScreen} />
+          <Stack.Screen key={name} name={name} component={RoutedScreen}
+            initialParams={name === "Business" && Platform.OS === "web" && require("./src/components/EntryGate.web").launch.target === "Business"
+              ? {businessId: require("./src/components/EntryGate.web").launch.businessId} : undefined} />
         ))}
       </Stack.Navigator>
     </NavigationContainer>

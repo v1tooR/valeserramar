@@ -103,7 +103,7 @@ export function EntryGate({
         ) : accepted ? (
           children(onReady)
         ) : (
-          <SafeAreaView onLayout={onReady} style={styles.safe}>
+          <SafeAreaView role="main" onLayout={onReady} style={styles.safe}>
             <ScrollView contentContainerStyle={styles.content}>
               <BrandMark size={72} radius={22} />
               <Text accessibilityRole="header" style={s.title}>

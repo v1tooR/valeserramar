@@ -85,7 +85,7 @@ export function ChooseCityScreen() {
                   ]}
                 >
                   <Image
-                    source={photo}
+                    source={photo} fadeDuration={0}
                     style={styles.regionPhoto}
                     resizeMode="cover"
                     resizeMethod="resize"
@@ -162,6 +162,12 @@ export function ChooseCityScreen() {
             );
           })}
         </View>
+        {typeof window !== "undefined" && window.document && (
+          <a href="/creditos-fotos.html" target="_blank" rel="noreferrer"
+            style={{ color: "#075448", fontSize: 13, alignSelf: "center", padding: 12 }}>
+            Créditos das fotos
+          </a>
+        )}
       </ScrollView>
     </Page>
   );

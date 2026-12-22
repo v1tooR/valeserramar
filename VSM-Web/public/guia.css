@@ -1,6 +1,6 @@
 @font-face {
   font-family: Mont;
-  src: url(/Montserrat-Bold.ttf);
+  src: url(/fotos-v1/mont.woff2);
   font-weight: 700;
   font-display: swap;
 }
@@ -209,7 +209,7 @@ footer {
   grid-template-columns: repeat(3, 1fr);
   gap: 22px;
 }
-.regions button {
+.regions :is(button,a) {
   background-size: cover;
   background-position: center;
   height: clamp(192px, 16vw, 252px);
@@ -221,7 +221,7 @@ footer {
   padding: 24px;
   box-shadow: 0 4px 14px #002c220e;
 }
-.regions button:hover {
+.regions :is(button,a):hover {
   transform: translateY(-4px);
 }
 .regions i {
@@ -238,12 +238,13 @@ footer {
   margin-top: 7px;
 }
 .portal footer {
+  flex-wrap: wrap;
   border-top: 1px solid #dcebe4;
   padding: 23px 0;
   gap: 24px;
   font-size: 14px;
 }
-.portal a {
+.portal a:not(.regions a) {
   color: var(--green);
 }
 .portal dialog {
@@ -290,7 +291,7 @@ footer {
   .bar nav button {
     padding: 10px;
   }
-  .regions button {
+  .regions :is(button,a) {
     padding: 16px;
   }
   .bound {
@@ -320,7 +321,7 @@ footer {
   .regions {
     grid-template-columns: 1fr;
   }
-  .regions button {
+  .regions :is(button,a) {
     height: 185px;
     padding: 22px;
   }
@@ -388,7 +389,7 @@ footer {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .regions button:hover {
+  .regions :is(button,a):hover {
     transform: none;
   }
 }
@@ -411,3 +412,36 @@ footer {
 .desktop .bar>button:nth-of-type(2){font-size:12px;max-width:38%;line-height:15px}
 .desktop .bar .action{padding:10px;font-size:12px}
 }
+
+.portal .vista, .portal .regions :is(button,a) { background-color: #075448; }
+
+.portal .regions a {
+  display:flex;
+  gap:9px;
+  font:600 15px Arial;
+  text-decoration:none;
+  transition:background .2s,transform .2s;
+}
+.portal .dot:not(.now) {width:24px;margin:0 -5px}
+.portal .dot:not(.now)::after {margin:auto}
+.portal .controls .dot:focus-visible {outline:2px solid white}
+.guide-public .option, .guide-public .return {
+  display:flex;align-items:center;gap:12px;font:600 15px Arial;text-decoration:none;
+}
+.guide-public ul {list-style:none;padding:0;margin:0}
+.guide-public .option div {flex:1;min-width:0}
+.guide-public .option img {border-radius:12px;object-fit:cover}
+.guide-public .option h2 {font-size:19px}
+.guide-public address {font:normal 16px/1.5 Arial;color:var(--ink)}
+.guide-public article {padding:0;max-width:760px}
+.guide-public dl div {display:flex;justify-content:space-between;border-bottom:1px solid #e2ece6;padding:6px 0}
+.guide-public dd {margin:0}
+.guide-public h1,.guide-public .option {overflow-wrap:anywhere}
+.guide-public .trail{margin-bottom:22px;line-height:1.7;font-size:14px}
+.guide-public .localphoto{max-width:100%;height:auto;aspect-ratio:5/3;object-fit:cover;border-radius:21px}
+.guide-public article,.guide-public h2{margin:20px 0 12px;overflow-wrap:anywhere}
+.guide-public table{border-collapse:collapse;width:100%;text-align:left}
+.guide-public th,.guide-public td,.guide-public caption{padding:12px 6px;border-bottom:1px solid #dde8e3}
+.guide-public td{word-break:normal;overflow-wrap:normal}
+.guide-public nav[aria-label=Paginação] a{display:inline-block;padding:12px}
+.guide-public [aria-current=page]{font-weight:700}

@@ -1,0 +1,6 @@
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+7,37 * * * * deploy cd /srv/vsm-portal/projeto/VSM-Web && (flock -w 150 dist/.seo-lock node seo/generate.mjs >>dist/atualizacao-seo.log 2>&1 || logger -p user.err -t vsm-seo "Falha na atualização do catálogo")
+22 3 * * * root cd /srv/vsm-portal/projeto/VSM-Web && (docker exec vsm-portal node seo/check.mjs >>/var/log/vsm-seo.log 2>&1 || logger -p user.err -t vsm-seo "Falha em links, imagens ou metadados")
+12 4 * * 1 deploy cd /srv/vsm-portal/projeto/VSM-Web && (node seo/monitor.mjs || logger -p user.warning -t vsm-seo "Verificar PageSpeed, cota ou desempenho")
+17 * * * * root docker logs --since 60m vsm-portal 2>&1 | grep -E 'VSM_HTTP (404|5[0-9][0-9]) ' | sort | uniq -c | logger -p user.warning -t vsm-seo

@@ -14,3 +14,5 @@ dist-web/
 .DS_Store
 *.pem
 *.key
+
+/seo/medicao.json

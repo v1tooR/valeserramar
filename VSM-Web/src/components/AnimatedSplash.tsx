@@ -54,13 +54,13 @@ const travelEase = Easing.inOut(Easing.cubic);
 const fadeEase = Easing.inOut(Easing.quad);
 
 const art = {
-  logo: require("../../assets/splash/logo.png") as number,
-  logoBase: require("../../assets/splash/logo-base.png") as number,
-  sun: require("../../assets/splash/sun.png") as number,
-  mountains: require("../../assets/splash/mountains.png") as number,
-  hills: require("../../assets/splash/hills.png") as number,
-  sea: require("../../assets/splash/sea.png") as number,
-  waves: require("../../assets/splash/waves.png") as number,
+  logo: require("../../assets/leves/logo.webp") as number,
+  logoBase: require("../../assets/leves/logo-base.webp") as number,
+  sun: require("../../assets/leves/sun.webp") as number,
+  mountains: require("../../assets/leves/mountains.webp") as number,
+  hills: require("../../assets/leves/hills.webp") as number,
+  sea: require("../../assets/leves/sea.webp") as number,
+  waves: require("../../assets/leves/waves.webp") as number,
   headerMark: assets.mark as number,
 };
 type ArtName = keyof typeof art;

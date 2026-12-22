@@ -1,7 +1,6 @@
 import { cityKey, compareNames, regions } from "../domain/catalog";
 import type { Business } from "../domain/models";
-import { leafletCSS, leafletJS } from "./leafletBundle";
-import { leafletMarkerClusterJS } from "./leafletMarkerCluster";
+import { leafletCSS, mapScripts } from "./mapScripts";
 import { publicPlaceTypes, type PublicPlace } from "./publicPlaces";
 
 type MapArea = {
@@ -148,7 +147,7 @@ export function mapHTML(
   .guide-cluster{box-sizing:border-box;display:grid;place-items:center;border:3px solid white;border-radius:50%;background:${publicPinColor};color:white;font-size:13px;font-weight:700;box-shadow:0 2px 4px #0005}
   .guide-pin:focus-visible,.guide-cluster:focus-visible{outline:3px solid #152d25;outline-offset:2px}
   </style></head><body><div id="map" aria-label="Mapa de negócios e locais públicos"></div><div id="status" role="status">Carregando mapa…</div>
-  <script>${leafletJS}\n${leafletMarkerClusterJS}\n</script><script>
+  ${mapScripts}<script>
   const data=${data};
   const status=document.getElementById('status');
   const map=L.map('map',{zoomAnimation:!window.matchMedia("(prefers-reduced-motion: reduce)").matches,zoomControl:true,attributionControl:true});

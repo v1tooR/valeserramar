@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { regions, cityKey, allCities } from "../domain/catalog";
 import { legalLinks } from "../legal";
-import type { ScreenName } from "../navigation";
+
 import { Feather } from "@expo/vector-icons";
 export type Target = "Home" | "Map" | "Services" | "Profile" | "Advertise";
 export const links = [
@@ -11,9 +11,15 @@ export const links = [
   ["Profile", "Perfil", "user"],
 ] as const;
 export function Logo() {
-  return <img className="marca" src="/marca.png" alt="Vale, Serra e Mar" />;
+  return (
+    <img className="marca" src="/fotos-v1/marca.webp" alt="Vale, Serra e Mar" />
+  );
 }
-const pictures = ["/costa.png", "/regiao-serra.png", "/regiao-vale.png"];
+const pictures = [
+  "/fotos-v1/litoral.webp",
+  "/fotos-v1/serra.webp",
+  "/fotos-v1/vale.webp",
+];
 const cards = [regions[2], regions[1], regions[0]];
 function Glyph({
   name,
@@ -28,10 +34,12 @@ export function Portal({
   choose,
   back,
   first = false,
+  requestedCity = "",
 }: {
   choose: (city: string, target: Target) => Promise<void> | void;
   back?: () => void;
   first?: boolean;
+  requestedCity?: string;
 }) {
   const [query, setQuery] = useState(""),
     [slide, setSlide] = useState(0),
@@ -40,6 +48,12 @@ export function Portal({
     [target, setTarget] = useState<Target>("Home"),
     [error, setError] = useState("");
   const modal = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (first && requestedCity) {
+      setCity(requestedCity);
+      modal.current?.showModal();
+    }
+  }, [first, requestedCity]);
   const matches = allCities.filter(
     (c) =>
       (!region || regions.find((r) => r.name === region)?.cities.includes(c)) &&
@@ -116,6 +130,8 @@ export function Portal({
             Encontre lugares, eventos e serviços no Vale, na Serra e no Litoral.
           </p>
           <form
+            action="/busca"
+            method="get"
             onSubmit={(e) => {
               e.preventDefault();
               open();
@@ -124,6 +140,7 @@ export function Portal({
             <Glyph name="map-pin" size={22} />
             <input
               type="search"
+              name="q"
               aria-label="Buscar cidade"
               placeholder="Buscar cidade"
               value={query}
@@ -171,29 +188,43 @@ export function Portal({
           </button>
         </div>
         <div className="regions">
-          {cards.map((r, i) => (
-            <button
-              key={r.name}
-              style={{
-                backgroundImage:
-                  "linear-gradient(0deg,rgba(2,27,25,.86),transparent 73%),url(/regiao-" +
-                  ["vale", "serra", "litoral"][i] +
-                  ".png)",
-              }}
-              onClick={() => {
-                setQuery("");
-                open(r.name);
-              }}
-            >
-              <span>
-                <b>{r.name}</b>
-                <small>{r.cities.length} cidades</small>
-              </span>
-              <i>
-                <Glyph name="arrow-up-right" size={21} />
-              </i>
-            </button>
-          ))}
+          {cards.map((r, i) => {
+            const publicLink = first;
+            const Item = publicLink ? "a" : "button";
+            return (
+              <Item
+                href={
+                  publicLink
+                    ? "/regiao/" +
+                      [
+                        "vale-do-paraiba",
+                        "serra-da-mantiqueira",
+                        "litoral-norte",
+                      ][i]
+                    : undefined
+                }
+                key={r.name}
+                style={{
+                  backgroundImage:
+                    "linear-gradient(0deg,rgba(2,27,25,.86),transparent 73%),url(/fotos-v1/" +
+                    ["vale", "serra", "litoral"][i] +
+                    "-card.webp)",
+                }}
+                onClick={() => {
+                  setQuery("");
+                  if (!publicLink) open(r.name);
+                }}
+              >
+                <span>
+                  <b>{r.name}</b>
+                  <small>{r.cities.length} cidades</small>
+                </span>
+                <i>
+                  <Glyph name="arrow-up-right" size={21} />
+                </i>
+              </Item>
+            );
+          })}
         </div>
       </section>
       <footer className="bound">
@@ -202,6 +233,9 @@ export function Portal({
         </a>
         <a href={legalLinks.privacy} target="_blank" rel="noreferrer">
           Privacidade
+        </a>
+        <a href="/creditos-fotos.html" target="_blank" rel="noreferrer">
+          Créditos das fotos
         </a>
       </footer>
       <dialog
